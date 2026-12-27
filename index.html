@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Rocket League 3D</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111f;font-family:Arial,Helvetica,safe-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 6px #000}#scoreboard{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:rgba(4,10,22,.78);border:2px solid rgba(255,255,255,.12);border-radius:12px;padding:7px 10px;gap:10px;font-weight:900;font-size:24px}#scoreboard .team{width:58px;text-align:center;border-radius:7px;padding:5px 0}.blue{background:#178cff} .orange{background:#ff7426}#timer{min-width:84px;text-align:center;font-size:22px}#boostBox{position:absolute;left:28px;bottom:30px;width:170px}#boostText{font-weight:900;font-size:15px;margin-bottom:6px}#boostTrack{height:16px;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.45);border-radius:10px;overflow:hidden}#boostFill{width:100%;height:100%;background:linear-gradient(90,#ffdd3c,#ff8a24)}#goalMsg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.8);font-size:64px;font-weight:1000;opacity:0;transition:.25s}#goalMsg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#controls{position:absolute;left:22px;bottom:72px;color:rgba(255,255,255,.75);font-size:12px;line-height:1.7}#touch{display:none}.button{position:absolute;pointer-events:auto;border:1px solid rgba(255,255,255,.35);background:rgba(10,20,35,.48);color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;user-select:none;-webkit-user-select:none}#steerLeft,#steerRight{bottom:35px;width:76px;height:76px;font-size:30px}#steerLeft{left:20px}#steerRight{left:108px}#boostBtn,#jumpBtn{right:22px;width:82px;height:82px}#boostBtn{bottom:32px;background:rgba(255,146,42,.45)}#jumpBtn{bottom:126px;background:rgba(31,149,255,.45)}@media(max-width:800px),(pointer:coarse){#touch{display:block}#controls{display:none}#boostBox{left:12px;bottom:120px;width:126px}#scoreboard{top:10px;font-size:18px}#timer{min-width:68px;font-size:17px}#scoreboard .team{width:48px}}
+</style>
+</head>
+<body>
+<div id="hud"><div id="scoreboard"><div id="blueScore" class="team blue">0</div><div id="timer">05:00</div><div id="orangeScore" class="team orange">0</div></div><div id="goalMsg">GOAL!</div><div id="controls">WASD / ARROWS — drive &nbsp;&nbsp; SPACE — boost &nbsp;&nbsp; SHIFT — jump</div><div id="boostBox"><div id="boostText">BOOST 100</div><div id="boostTrack"><div id="boostFill"></div></div></div><div id="touch"><div id="steerLeft" class="button">◀</div><div id="steerRight" class="button">▶</div><div id="jumpBtn" class="button">JUMP</div><div id="boostBtn" class="button">BOOST</div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x6aa0d8); scene.fog=new THREE.Fog(0x86b0d8,80,190);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,500); camera.position.set(0,18,33);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdaf2ff,0x3b5268,2.4));const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(-25,55,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;scene.add(sun);
+
+const field=new THREE.Mesh(new THREE.BoxGeometry(100,1,150),new THREE.MeshStandardMaterial({color:0x2ca66b,roughness:.78}));field.position.y=-.5;field.receiveShadow=true;scene.add(field);
+const lineMat=new THREE.MeshBasicMaterial({color:0xeaf5ef});
+function line(w,d,x,z,y=.02){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),lineMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);scene.add(m)}
+line(.35,148,0,0);line(100,.35,0,0);const center=new THREE.Mesh(new THREE.RingGeometry(13.5,14,.64),lineMat);center.rotation.x=-Math.PI/2;center.position.y=.03;scene.add(center);
+// field border walls
+function wall(w,h,d,x,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.55}));m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+wall(100,4,1,0,-75,0x1d77a8);wall(100,4,1,0,75,0x1d77a8);wall(1,4,150,-50,0,0x1d77a8);wall(1,4,150,50,0,0x1d77a8);
+// goals
+function goal(z,color){const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.15,transparent:true,opacity:.72,side:THREE.DoubleSide});for(let y=4;y<=12;y+=4)g.add(makeBox(22,.45,.45,0,y,z));for(let x=-11;x<=11;x+=11){g.add(makeBox(.45,12,26,x,6,z));g.add(makeBox(.45,.45,26,x,12,z));}for(let x=-11;x<=11;x+=5.5){const p=makeBox(.3,1,26,x,.5,z+.1);p.material=mat}scene.add(g)}
+function makeBox(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.3}));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m}
+makeBox(22,10,1,0,5,-75).material=new THREE.MeshStandardMaterial({color:0xff7028,emissive:0xff4210,emissiveIntensity:.25,transparent:true,opacity:.55});makeBox(22,10,1,0,5,75).material=new THREE.MeshStandardMaterial({color:0x168cff,emissive:0x0871ff,emissiveIntensity:.25,transparent:true,opacity:.55});
+
+// stands
+for(let i=-70;i<=70;i+=20){wall(10,16,1,i,-84,0x18324f);wall(10,16,1,i,84,0x18324f)}
+
+// car
+function car(){const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color:0x168cff,metalness:.15,roughness:.28});const body=new THREE.Mesh(new THREE.BoxGeometry(5,1.7,8),bodyMat);body.position.y=1.8;body.castShadow=true;g.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.7,1.5,3.5),new THREE.MeshStandardMaterial({color:0x07324f,metalness:.25,roughness:.15}));cabin.position.set(0,3,-1);g.add(cabin);g.rotation.y=Math.PI;
+  g.children[1].position.z=-1;
+const wheelMat=new THREE.MeshStandardMaterial({color:0x111217,roughness:.7});for(const x of [-2.6,2.6])for(const z of [-2.7,2.7]){const w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.65,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,1,z);w.castShadow=true;g.add(w)}return g}
+const player=car();player.position.set(0,.1,48);player.rotation.y=0;scene.add(player);
+
+// ball
+const ball=new THREE.Mesh(new THREE.SphereGeometry(3,24,16),new THREE.MeshStandardMaterial({color:0xf2f3df,roughness:.38}));ball.position.set(0,3,0);ball.castShadow=true;scene.add(ball);
+
+// boost pads
+const pads=[];for(const [x,z] of [[-25,-25],[25,-25],[-25,25],[25,25],[0,-55],[0,55]]){const p=new THREE.Mesh(new THREE.CylinderGeometry(2.2,.2,.8,20),new THREE.MeshStandardMaterial({color:0xffc62b,emissive:0xff8a00,emissiveIntensity:.8}));p.position.set(x,.7,z);scene.add(p);pads.push(p)}
+
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventEvent?.()});addEventListener('keyup',e=>keys[e.code]=false);
+for(const [id,code] of [['steerLeft','ArrowLeft'],['steerRight','ArrowRight'],['boostBtn','Space'],['jumpBtn','ShiftLeft']]){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);keys[code]=true});el.addEventListener('pointerup',()=>keys[code]=false);el.addEventListener('pointercancel',()=>keys[code]=false)}
+
+let vel=new THREE.Vector3(),ballVel=new THREE.Vector3(),boost=100,jumpVel=0,grounded=true,scoreBlue=0,scoreOrange=0,timeLeft=300,gameOver=false,lastGoal=0;
+const clock=new THREE.Clock();let elapsed=0;
+function resetKickoff(){player.position.set(0,.1,48);player.rotation.set(0,0,0);vel.set(0,0,0);ball.position.set(0,3,0);ballVel.set(0,0,0)}
+function addScore(team){if(team==='orange'){scoreOrange++;document.getElementById('orangeScore').textContent=scoreOrange}else{scoreBlue++;document.getElementById('blueScore').textContent=scoreBlue}const msg=document.getElementById('goalMsg');msg.textContent=(team==='orange'?'ORANGE':'BLUE')+' GOAL!';msg.classList.add('show');setTimeout(()=>msg.classList.remove('show'),1400);lastGoal=performance.now();resetKickoff()}
+
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033);elapsed+=dt;if(!gameOver){timeLeft-=dt;if(timeLeft<0)timeLeft=0}
+const accel=keys.KeyW||keys.ArrowUp;if(accel){vel.z+=-1.5*Math.cos(player.rotation.y)*dt;vel.x+=-1.5*Math.sin(player.rotation.y)*dt}
+const reverse=keys.KeyS||keys.ArrowDown;if(reverse){vel.z-=-.7*Math.cos(player.rotation.y)*dt;vel.x-=-.7*Math.sin(player.rotation.y)*dt}
+const speed=Math.sqrt(vel.x*vel.x+vel.z*vel.z);const steer=(keys.KeyA||keys.ArrowLeft?-1:0)+(keys.KeyD||keys.ArrowRight?1:0);if(speed>.15)player.rotation.y+=steer*dt*(2.2-(Math.min(speed,30)/30)*.7)*(vel.z*Math.cos(player.rotation.y)+vel.x*Math.sin(player.rotation.y)>0?-1:1);
+if((keys.Space)&&boost>0){boost=Math.max(0,boost-30*dt);const forward=new THREE.Vector3(-Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));vel.addScaledVector(forward,16*dt)}else boost=Math.min(100,boost+5*dt);
+if((keys.ShiftLeft||keys.ShiftRight)&&grounded){jumpVel=12;grounded=false}
+vel.multiplyScalar(Math.pow(.992,dt*60));player.position.addScaledVector(vel,dt);if(player.position.x<-47)player.position.x=-47;if(player.position.x>47)player.position.x=47;if(player.position.z<-72)player.position.z=-72;if(player.position.z>72)player.position.z=72;
+// jump / simple ground
+if(!grounded){jumpVel-=24*dt;player.position.y+=jumpVel*dt;if(player.position.y<=.1){player.position.y=.1;jumpVel=0;grounded=true}}
+// ball physics
+ballVel.y-=22*dt;ball.position.addScaledVector(ballVel,dt);ballVel.multiplyScalar(Math.pow(.992,dt*60));if(ball.position.y<3){ball.position.y=3;ballVel.y=Math.abs(ballVel.y)*.72}
+if(ball.position.x<-48||ball.position.x>48){ball.position.x=THREE.MathUtils.clamp(ball.position.x,-47.5,47.5);ballVel.x*=-.72}if(ball.position.z<-75||ball.position.z>75){if(ball.position.x>-11&&ball.position.x<11&&ball.position.y<13){if(ball.position.z>75)addScore('orange');else addScore('blue')}else{ball.position.z=THREE.MathUtils.clamp(ball.position.z,-74.5,74.5);ballVel.z*=-.72}}
+// car ball collision
+const d=player.position.distanceTo(ball.position);if(d<6){const n=ball.position.clone().sub(player.position).normalize();ball.position.copy(player.position).addScaledVector(n,6);ballVel.addScaledVector(n,9+speed*.45)}
+// simple opponent: orb follows ball
+for(const p of pads){if(player.position.distanceTo(p.position)<5&&boost<100){boost=Math.min(100,boost+45*dt)}}
+document.getElementById('boostFill').style.width=boost+'%';document.getElementById('boostText').textContent='BOOST '+Math.round(boost);
+const m=Math.floor(timeLeft/60),s=Math.floor(timeLeft%60);document.getElementById('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');if(timeLeft<=0&&!gameOver){gameOver=true;document.getElementById('goalMsg').textContent=scoreBlue===scoreOrange?'OVERTIME':(scoreBlue>scoreOrange?'BLUE WINS':'ORANGE WINS');document.getElementById('goalMsg').classList.add('show')}
+// chase camera
+const desired=new THREE.Vector3(player.position.x-Math.sin(player.rotation.y)*27,player.position.y+16,player.position.z-Math.cos(player.rotation.y)*27);camera.position.lerp(desired,.06);camera.lookAt(player.position.x,Math.max(player.position.y+2,5),player.position.z);
+renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
