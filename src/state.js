@@ -3,7 +3,47 @@
 export const RES = ['gold', 'food', 'wood', 'stone', 'iron', 'crystal'];
 export const RES_NAME = { gold: 'Gold', food: 'Food', wood: 'Wood', stone: 'Stone', iron: 'Iron', crystal: 'Crystals' };
 export const RES_ICO = { gold: '🪙', food: '🌾', wood: '🪵', stone: '🪨', iron: '⚙️', crystal: '💎' };
-const KEY = 'crownfall-save-v3';
+const KEY = 'crownfall-save-v4';
+
+export const HEROES = {
+  aldric: { name: 'Lord Aldric', title: 'Crown Commander', em: '♛', role: '+15% all attack', baseAtk: 30, baseDef: 24, buff: { atk: .15 } },
+  rowan:  { name: 'Lady Rowan', title: 'Silverpine Warden', em: '🏹', role: '+30% archers · +20% food', baseAtk: 22, baseDef: 18, buff: { archer: .3, food: .2 } },
+  shadow: { name: 'Shadow', title: 'Border Ranger', em: '🗡️', role: '+25% march speed · +20% loot', baseAtk: 24, baseDef: 16, buff: { speed: .25, loot: .2 } }
+};
+export const HERO_ORDER = ['aldric', 'rowan', 'shadow'];
+
+export const PLAYERS = [
+  { id: 'rowan', name: 'Lady Rowan', em: '🏹', level: 21, power: 12480, alliance: 'Silverpine Pact', status: 'ONLINE', x: 16.5, z: -3.5, color: 0x3ea864, dot: '#59df8d' },
+  { id: 'shadow', name: 'Shadow', em: '🗡️', level: 19, power: 9210, alliance: 'Silverpine Pact', status: 'ONLINE', x: -16.5, z: 6, color: 0x5a6bb0, dot: '#59df8d' },
+  { id: 'cedric', name: 'Sir Cedric', em: '🛡️', level: 17, power: 7640, alliance: 'Silverpine Pact', status: 'AWAY', x: 7, z: 13.5, color: 0x4d8bb0, dot: '#e5c66a' },
+  { id: 'vroth', name: 'Lord Vroth', em: '⚔️', level: 23, power: 26800, alliance: 'Ashfang Legion', status: 'ONLINE', x: -16.5, z: -14.5, color: 0xb5443a, dot: '#ff7a5c' }
+];
+export const xpNeeded = lv => 120 + lv * 55;
+
+const MONSTER_NAMES = [
+  'Green Slime', 'Forest Rat', 'Goblin Scout', 'Bramble Imp', 'Moss Boar',
+  'Goblin Raider', 'Hill Ogre', 'Cave Troll', 'Bog Brute', 'Stone Golem',
+  'Bone Archer', 'Skeleton Knight', 'Grave Warden', 'Wraith Lord', 'Lich Acolyte',
+  'Crystal Spider', 'Arcane Golem', 'Prism Wyvern', 'Rune Sentinel', 'Void Stalker',
+  'Ember Drake', 'Frost Wyvern', 'Storm Drake', 'Dragon Captain', 'Elder Wyvern',
+  'Obsidian Titan', 'Flame Colossus', 'Frost Giant King', 'Abyssal Dragon', 'World Ender'
+];
+export const MONSTERS = MONSTER_NAMES.map((name, i) => {
+  const level = i + 1, tier = Math.floor(i / 5);
+  return {
+    level, name, tier, em: ['🟢', '👹', '💀', '💠', '🐉', '👑'][tier],
+    power: Math.round(140 * Math.pow(1.26, i)),
+    loot: {
+      gold: Math.round(900 * Math.pow(1.29, i)),
+      food: Math.round(700 * Math.pow(1.27, i)),
+      wood: Math.round(600 * Math.pow(1.27, i)),
+      crystal: Math.round(18 * Math.pow(1.26, i)),
+      iron: Math.round(90 * Math.pow(1.26, i))
+    },
+    xp: 30 + level * 10,
+    baitFood: 120 + level * 100
+  };
+});
 export const fmt = n => Math.floor(n).toLocaleString();
 
 export const TROOPS = {
@@ -29,7 +69,7 @@ export const BUILDINGS = {
   mine:      { name: 'Gold Mine',    em: '⛏️', desc: 'Mints gold to fund your army.', base: { gold: 1800, wood: 900 }, income: { gold: 18 } },
   quarry:    { name: 'Stone Quarry', em: '🪨', desc: 'Cuts stone for fortifications.', base: { gold: 3000, wood: 1400 }, income: { stone: 10 } },
   foundry:   { name: 'Iron Foundry', em: '🔥', desc: 'Smelts iron for dragons & armor.', base: { gold: 4200, wood: 1800, stone: 1200 }, income: { iron: 7 } },
-  crystal:   { name: 'Crystal Spire',em: '💎', desc: 'Gathers arcane crystals for research.', base: { gold: 6500, stone: 2200, iron: 400 }, income: { crystal: 3 } },
+  crystal:   { name: 'Crystal Spire',em: '💎', desc: 'Gathers arcane crystals for research.', base: { gold: 6500, stone: 2200, iron: 400 }, income: { crystal: 6 } },
   cottage:   { name: 'Cottage',      em: '🏠', desc: 'Houses villagers, boosting gold tax.', base: { gold: 1400, wood: 700 }, income: { gold: 8 } },
   barracks:  { name: 'Barracks',     em: '🛡️', desc: 'Unlocks stronger troops & faster training.', base: { gold: 4500, wood: 2600, stone: 800 }, income: {}, special: 'barracks' },
   roost:     { name: 'Dragon Roost', em: '🐲', desc: 'Hatches dragons. Lv.2 Frost Drake, Lv.3 Crown Dragon.', base: { gold: 9000, wood: 3000, stone: 2500, iron: 600 }, income: {}, special: 'roost' },
@@ -90,20 +130,26 @@ function defaultState() {
       { id: 'dragon', name: 'Dragon Peak', em: '🐉', kind: 'enemy', dragon: true, x: 1.5, z: -9.8, level: 5, power: 3400, loot: { gold: 42000, food: 18000, wood: 12000, stone: 14000, iron: 1600, crystal: 450 }, captured: false, cooldown: 0 },
       { id: 'ember', name: 'Ember Roost', em: '🔥', kind: 'enemy', dragon: true, x: -15, z: -9, level: 6, power: 6200, loot: { gold: 68000, iron: 2800, crystal: 800, stone: 12000 }, captured: false, cooldown: 0 },
       { id: 'frost', name: 'Frost Wyrm Lair', em: '❄️', kind: 'enemy', dragon: true, x: 15, z: -9, level: 7, power: 10500, loot: { gold: 95000, iron: 4200, crystal: 1400, food: 22000 }, captured: false, cooldown: 0 },
-      { id: 'abyss', name: 'Abyssal Dragon Citadel', em: '👑', kind: 'enemy', dragon: true, x: 0, z: 11.8, level: 8, power: 18000, loot: { gold: 160000, iron: 7000, crystal: 2800, stone: 25000 }, captured: false, cooldown: 0 },
+      { id: 'abyss', name: 'Abyssal Dragon Citadel', em: '👑', kind: 'enemy', dragon: true, x: 0, z: 10.2, level: 8, power: 18000, loot: { gold: 160000, iron: 7000, crystal: 2800, stone: 25000 }, captured: false, cooldown: 0 },
       { id: 'grove', name: 'Timber Grove', em: '🌲', kind: 'resource', x: -5, z: 10, level: 1, yield: { wood: 4200, food: 900 }, captured: false, cooldown: 0 },
       { id: 'vein', name: 'Silver Vein', em: '💎', kind: 'resource', x: 13, z: 0, level: 2, yield: { gold: 5500, stone: 2200 }, captured: false, cooldown: 0 },
       { id: 'harvest', name: 'Wild Harvest', em: '🌾', kind: 'resource', x: -13, z: -1, level: 1, yield: { food: 6000, gold: 1200 }, captured: false, cooldown: 0 },
       { id: 'ironridge', name: 'Iron Ridge', em: '⚙️', kind: 'resource', x: -9, z: 11.5, level: 2, yield: { iron: 1400, stone: 1600 }, captured: false, cooldown: 0 },
       { id: 'crystalcave', name: 'Crystal Cavern', em: '💠', kind: 'resource', x: 15, z: 10, level: 3, yield: { crystal: 420, iron: 600 }, captured: false, cooldown: 0 }
     ],
-    stats: { trained: 0, built: 0, captures: 0, battles: 0, wins: 0, researched: 0, dragons: 0 },
+    heroes: { aldric: { level: 18, xp: 0 }, rowan: { level: 12, xp: 0 }, shadow: { level: 10, xp: 0 } },
+    activeHero: 'aldric',
+    monsterProgress: 0,
+    monsterCooldown: 0,
+    stats: { trained: 0, built: 0, captures: 0, battles: 0, wins: 0, researched: 0, dragons: 0, heroLevels: 0, hunts: 0 },
     quests: [
       { id: 'q_train', title: 'Train 10 soldiers', need: 10, reward: { gold: 5000, food: 3000 }, claimed: false },
       { id: 'q_build', title: 'Construct 2 buildings', need: 2, reward: { wood: 4000, stone: 3000 }, claimed: false },
       { id: 'q_capture', title: 'Capture 2 enemy camps', need: 2, reward: { gold: 12000, stone: 4000 }, claimed: false },
       { id: 'q_research', title: 'Complete 1 research', need: 1, reward: { crystal: 300, iron: 900 }, claimed: false },
-      { id: 'q_dragon', title: 'Hatch 1 dragon', need: 1, reward: { gold: 9000, crystal: 250 }, claimed: false }
+      { id: 'q_dragon', title: 'Hatch 1 dragon', need: 1, reward: { gold: 9000, crystal: 250 }, claimed: false },
+      { id: 'q_monster', title: 'Hunt a Lv.3 monster', need: 1, reward: { gold: 10000, crystal: 350, wood: 5000 }, claimed: false },
+      { id: 'q_hero', title: 'Level up your hero', need: 1, reward: { gold: 7500, food: 6000 }, claimed: false }
     ],
     boostUntil: 0,
     tributeAt: 0,
@@ -118,6 +164,8 @@ export function unitPower(type, g = game) {
   let hp = def.hp * (1 + (lv.scales || 0) * .2);
   if (type === 'archer') atk *= (1 + (lv.archery || 0) * .35);
   if (DRAGONS[type]) { atk *= (1 + (lv.dragonlore || 0) * .25); hp *= (1 + (lv.dragonlore || 0) * .25); }
+  const hb = g?.data?.activeHero ? HEROES[g.data.activeHero]?.buff : null;
+  if (hb) { atk *= (1 + (hb.atk || 0)); if (type === 'archer') atk *= (1 + (hb.archer || 0)); }
   return atk + hp * .35;
 }
 export const troopPower = unitPower;
@@ -144,7 +192,8 @@ class Game {
       d.troops = Object.assign(d.troops, s.troops);
       d.stats = Object.assign(d.stats, s.stats);
       d.research = Object.assign(d.research, s.research || {});
-      this.data = Object.assign(d, s, { resources: d.resources, troops: d.troops, stats: d.stats, research: d.research });
+      for (const k of HERO_ORDER) if (s.heroes?.[k]) d.heroes[k] = Object.assign(d.heroes[k], s.heroes[k]);
+      this.data = Object.assign(d, s, { resources: d.resources, troops: d.troops, stats: d.stats, research: d.research, heroes: d.heroes });
     } catch {}
   }
   reset() { this.data = defaultState(); this.save(); this.changed(); this.emit('rebuild'); this.toast('Kingdom reset'); }
@@ -156,7 +205,13 @@ class Game {
   get researchLevel() { return Math.max(0, this.levelOf('research')); }
   get townhallLevel() { return Math.max(1, this.levelOf('townhall')); }
   get defensePower() { return 200 + this.data.buildings.filter(b => b.type === 'tower').reduce((a, b) => a + 150 * b.level, 0); }
-  get armyPower() { return UNIT_ORDER.reduce((a, t) => a + (this.data.troops[t] || 0) * unitPower(t, this), 0); }
+  get hero() { return this.data.heroes[this.data.activeHero]; }
+  get activeBuff() { return HEROES[this.data.activeHero].buff; }
+  heroPower(key = this.data.activeHero) {
+    const h = this.data.heroes[key], d = HEROES[key];
+    return Math.round((d.baseAtk + h.level * 7) * 3 + (d.baseDef + h.level * 5) * 2);
+  }
+  get armyPower() { return UNIT_ORDER.reduce((a, t) => a + (this.data.troops[t] || 0) * unitPower(t, this), 0) + this.heroPower() * 2; }
   get armyCount() { return UNIT_ORDER.reduce((a, t) => a + (this.data.troops[t] || 0), 0); }
   get dragonCount() { return DRAGON_ORDER.reduce((a, t) => a + (this.data.troops[t] || 0), 0); }
   get income() {
@@ -167,7 +222,7 @@ class Game {
     }
     const lv = this.data.research.levels || {};
     inc.gold = Math.round(inc.gold * (1 + (this.townhallLevel - 1) * .1) * (1 + (lv.taxation || 0) * .25));
-    inc.food = Math.round(inc.food * (1 + (lv.husbandry || 0) * .3));
+    inc.food = Math.round(inc.food * (1 + (lv.husbandry || 0) * .3) * (1 + (this.activeBuff.food || 0)));
     inc.iron = Math.round(inc.iron * (1 + (lv.delving || 0) * .35));
     inc.crystal = Math.round(inc.crystal * (1 + (lv.delving || 0) * .35));
     for (const n of this.data.nodes) if (n.kind === 'enemy' && n.captured) for (const r of RES) inc[r] += Math.round((n.loot[r] || 0) * .004);
@@ -183,6 +238,7 @@ class Game {
     if (r === 'gold' && this.townhallLevel > 1) out.push(['🏛️ Town Hall Tax Bonus', Math.round(out.reduce((a, x) => a + x[1], 0) * (this.townhallLevel - 1) * .1)]);
     if (r === 'gold' && lv.taxation) out.push(['🔬 Royal Taxation', Math.round(out.reduce((a, x) => a + x[1], 0) * lv.taxation * .25)]);
     if (r === 'food' && lv.husbandry) out.push(['🔬 Efficient Husbandry', Math.round(out.reduce((a, x) => a + x[1], 0) * lv.husbandry * .3)]);
+    if (r === 'food' && this.activeBuff.food) out.push([`${HEROES[this.data.activeHero].em} ${HEROES[this.data.activeHero].name} Bonus`, Math.round(out.reduce((a, x) => a + x[1], 0) * this.activeBuff.food)]);
     if ((r === 'iron' || r === 'crystal') && lv.delving) out.push(['🔬 Deep Delving', Math.round(out.reduce((a, x) => a + x[1], 0) * lv.delving * .35)]);
     const cap = this.data.nodes.filter(n => n.kind === 'enemy' && n.captured).reduce((a, n) => a + Math.round((n.loot[r] || 0) * .004), 0);
     if (cap) out.push(['🏴 Captured Territory Tribute', cap]);
@@ -263,6 +319,54 @@ class Game {
     if (added) this.save(); this.changed(); return added > 0;
   }
 
+  // Heroes
+  setHero(key) {
+    if (!HEROES[key]) return false;
+    this.data.activeHero = key;
+    this.log(`${HEROES[key].name} now leads your forces`);
+    this.toast(`${HEROES[key].em} ${HEROES[key].name} is now active`);
+    this.save(); this.changed(); this.emit('herochange'); return true;
+  }
+  grantXP(amount, key = this.data.activeHero) {
+    const h = this.data.heroes[key]; if (!h) return;
+    h.xp += amount;
+    let levels = 0;
+    while (h.xp >= xpNeeded(h.level)) { h.xp -= xpNeeded(h.level); h.level++; levels++; this.data.stats.heroLevels++; }
+    if (levels) {
+      this.log(`${HEROES[key].name} reached Lv.${h.level}!`);
+      this.toast(`${HEROES[key].em} ${HEROES[key].name} → Lv.${h.level}!`);
+      this.emit('herolevel', key);
+    }
+  }
+  heroTrain() {
+    const h = this.hero, cost = 2500 + h.level * 450;
+    if (!this.canPay({ gold: cost })) { this.toast(`Need ${fmt(cost)} Gold`, true); return false; }
+    this.pay({ gold: cost });
+    this.grantXP(xpNeeded(h.level) - h.xp);
+    this.save(); this.changed(); return true;
+  }
+  heroCost() { return 2500 + this.hero.level * 450; }
+
+  // Monster Hunt Lv.1–30
+  huntMonster(level) {
+    if (level < 1 || level > 30) return false;
+    if (level > this.data.monsterProgress + 1) { this.toast('Defeat the previous monster level first', true); return false; }
+    if (this.data.monsterCooldown > 0) { this.toast('Monster frontier is recovering', true); return false; }
+    if (this.data.marches.some(m => m.kind === 'hunt')) { this.toast('A monster hunt is already underway', true); return false; }
+    const M = MONSTERS[level - 1];
+    if (!this.canPay({ food: M.baitFood })) { this.toast(`Need ${fmt(M.baitFood)} Food for bait`, true); return false; }
+    if (this.armyCount < 1) { this.toast('Train troops before hunting', true); return false; }
+    this.pay({ food: M.baitFood });
+    const sent = {};
+    for (const t of UNIT_ORDER) sent[t] = this.data.troops[t] || 0;
+    for (const t of UNIT_ORDER) this.data.troops[t] -= sent[t];
+    const speed = (1 + (this.data.research.levels.logistics || 0) * .15) * (1 + (this.activeBuff.speed || 0));
+    this.data.marches.push({ id: Math.random(), to: 'monster', kind: 'hunt', level, hero: this.data.activeHero, troops: sent, progress: 0, duration: 4.2 / speed });
+    this.log(`${HEROES[this.data.activeHero].name} marched to hunt Lv.${level} ${M.name}`);
+    this.toast(`Hunting Lv.${level} ${M.name}!`);
+    this.save(); this.changed(); return true;
+  }
+
   // World actions
   send(nodeId, mode, fraction = 1) {
     const n = this.data.nodes.find(x => x.id === nodeId); if (!n) return false;
@@ -273,28 +377,35 @@ class Game {
       for (const t of UNIT_ORDER) sent[t] = Math.floor((this.data.troops[t] || 0) * fraction);
       if (UNIT_ORDER.reduce((a, t) => a + sent[t], 0) < 1) { this.toast('Send at least 1 soldier', true); return false; }
       for (const t of UNIT_ORDER) this.data.troops[t] -= sent[t];
-      const speed = 1 + (this.data.research.levels.logistics || 0) * .15;
-      this.data.marches.push({ id: Math.random(), to: nodeId, kind: 'attack', troops: sent, progress: 0, duration: 3.8 / speed });
-      this.log(`Army marched on ${n.name}`);
+      const speed = (1 + (this.data.research.levels.logistics || 0) * .15) * (1 + (this.activeBuff.speed || 0));
+      this.data.marches.push({ id: Math.random(), to: nodeId, kind: 'attack', troops: sent, hero: this.data.activeHero, progress: 0, duration: 3.8 / speed });
+      this.log(`${HEROES[this.data.activeHero].name} marched on ${n.name}`);
       this.toast('Army dispatched!');
     } else {
-      const speed = 1 + (this.data.research.levels.logistics || 0) * .15;
-      this.data.marches.push({ id: Math.random(), to: nodeId, kind: 'gather', troops: { militia: 2 }, progress: 0, duration: 3.2 / speed });
+      const speed = (1 + (this.data.research.levels.logistics || 0) * .15) * (1 + (this.activeBuff.speed || 0));
+      this.data.marches.push({ id: Math.random(), to: nodeId, kind: 'gather', troops: { militia: 2 }, hero: this.data.activeHero, progress: 0, duration: 3.2 / speed });
       this.log(`Gatherers sent to ${n.name}`);
       this.toast('Gatherers dispatched!');
     }
     this.save(); this.changed(); return true;
   }
   resolveMarch(m) {
-    const n = this.data.nodes.find(x => x.id === m.to); if (!n) return;
+    const n = m.kind === 'hunt' ? null : this.data.nodes.find(x => x.id === m.to);
+    if (m.kind !== 'hunt' && !n) return;
     if (m.kind === 'gather') {
       this.gain(n.yield); n.cooldown = 45;
+      this.grantXP(18);
       this.log(`Gathered from ${n.name}`);
       this.toast(`Resources gathered from ${n.name}!`);
       this.emit('report', { title: 'Gathering Complete', win: true, kind: 'gather', em: n.em, name: n.name, lines: [`Your workers returned safely from ${n.name}.`], loot: n.yield });
     } else {
-      const atk = UNIT_ORDER.reduce((a, t) => a + (m.troops[t] || 0) * unitPower(t, this), 0);
-      const def = n.power * (.88 + Math.random() * .24);
+      const isHunt = m.kind === 'hunt';
+      const M = isHunt ? MONSTERS[m.level - 1] : null;
+      const name = isHunt ? `Lv.${M.level} ${M.name}` : n.name;
+      const em = isHunt ? M.em : n.em;
+      const heroKey = m.hero && this.data.heroes[m.hero] ? m.hero : this.data.activeHero;
+      const atk = UNIT_ORDER.reduce((a, t) => a + (m.troops[t] || 0) * unitPower(t, this), 0) + this.heroPower(heroKey) * 2;
+      const def = (isHunt ? M.power : n.power) * (.88 + Math.random() * .24);
       const win = atk >= def;
       const lossRatio = win ? Math.min(.72, (def / Math.max(atk, 1)) * .55) : Math.min(.82, .5 + (def - atk) / (def + atk) * .3);
       const losses = {}, survivors = {};
@@ -307,22 +418,38 @@ class Game {
       let loot = {};
       if (win) {
         this.data.stats.wins++;
-        const first = !n.captured;
-        const mult = (first ? 1 : .55) * (1 + (this.data.research.levels.logistics || 0) * .25) * (.9 + Math.random() * .2);
-        for (const r of RES) loot[r] = Math.round((n.loot[r] || 0) * mult);
-        this.gain(loot);
-        if (first) { this.data.stats.captures++; n.captured = true; this.log(`Captured ${n.name}!`); }
-        else this.log(`Raided ${n.name} again`);
-        n.cooldown = 150; n.power = Math.round(n.power * 1.35);
+        const buffLoot = 1 + (HEROES[heroKey].buff.loot || 0) + (this.data.research.levels.logistics || 0) * .25;
+        if (isHunt) {
+          this.data.stats.hunts++;
+          const first = m.level > this.data.monsterProgress;
+          if (first) { this.data.monsterProgress = m.level; this.log(`Conquered ${name}!`); }
+          else this.log(`Hunted ${name} again`);
+          const mult = (first ? 1 : .6) * buffLoot * (.92 + Math.random() * .16);
+          for (const r of RES) loot[r] = Math.round((M.loot[r] || 0) * mult);
+          this.gain(loot);
+          this.data.monsterCooldown = 15;
+          this.grantXP(M.xp + m.level * 4, heroKey);
+        } else {
+          const first = !n.captured;
+          const mult = (first ? 1 : .55) * buffLoot * (.9 + Math.random() * .2);
+          for (const r of RES) loot[r] = Math.round((n.loot[r] || 0) * mult);
+          this.gain(loot);
+          if (first) { this.data.stats.captures++; n.captured = true; this.log(`Captured ${n.name}!`); }
+          else this.log(`Raided ${n.name} again`);
+          this.grantXP(45 + n.level * 6, heroKey);
+          n.cooldown = 150; n.power = Math.round(n.power * 1.35);
+        }
       } else {
-        n.power = Math.max(Math.round(n.power * .82), 80); n.cooldown = 25;
-        this.log(`Defeat at ${n.name}. Troops retreated.`);
+        if (isHunt) { this.data.monsterCooldown = 20; this.grantXP(Math.round(M.xp * .25), heroKey); this.log(`Defeat against ${name}.`); }
+        else { n.power = Math.max(Math.round(n.power * .82), 80); n.cooldown = 25; this.log(`Defeat at ${n.name}. Troops retreated.`); }
       }
       this.emit('report', {
-        title: win ? 'Victory!' : 'Defeat', win, em: n.em, name: n.name,
-        lines: [`Your power ${fmt(atk)} vs garrison ${fmt(Math.round(def))}.`, `Casualties: ${UNIT_ORDER.reduce((a,t)=>a+losses[t],0)} · Survivors: ${UNIT_ORDER.reduce((a,t)=>a+survivors[t],0)}`], loot
+        title: win ? (isHunt ? 'Monster Slain!' : 'Victory!') : 'Defeat', win,
+        kind: isHunt ? 'hunt' : 'battle', em, name,
+        lines: [`${HEROES[heroKey].em} ${HEROES[heroKey].name} · Power ${fmt(atk)} vs ${fmt(Math.round(def))}.`,
+          `Casualties: ${UNIT_ORDER.reduce((a, t) => a + losses[t], 0)} · Survivors: ${UNIT_ORDER.reduce((a, t) => a + survivors[t], 0)}`], loot
       });
-      this.toast(win ? `Victory at ${n.name}!` : `Defeat at ${n.name}`, !win);
+      this.toast(win ? `${isHunt ? 'Monster slain' : 'Victory'} at ${name}!` : `Defeat vs ${name}`, !win);
     }
     this.data.marches = this.data.marches.filter(x => x.id !== m.id);
     this.save(); this.changed();
@@ -344,7 +471,8 @@ class Game {
   }
   questProgress(q) {
     return { q_train: this.data.stats.trained, q_build: this.data.stats.built, q_capture: this.data.stats.captures,
-      q_research: this.data.stats.researched, q_dragon: this.data.stats.dragons }[q.id] || 0;
+      q_research: this.data.stats.researched, q_dragon: this.data.stats.dragons,
+      q_monster: this.data.monsterProgress >= 3 ? 1 : 0, q_hero: this.data.stats.heroLevels }[q.id] || 0;
   }
   useBoost() {
     if (this.data.resources.gold < 3000) { this.toast('Need 3,000 Gold', true); return false; }
@@ -366,6 +494,7 @@ class Game {
       changed = true; done++; lastType = q.type; this.data.queue.shift();
     }
     if (changed) {
+      this.grantXP(done * (DRAGONS[lastType] ? 12 : 2));
       this.log(`${done} ${DRAGONS[lastType] ? 'dragon' : 'soldier'}${done > 1 ? 's' : ''} joined your forces`);
       this.emit('trained', done);
     }
@@ -375,12 +504,14 @@ class Game {
       if (r.remaining <= 0) {
         this.data.research.levels[r.id] = (this.data.research.levels[r.id] || 0) + 1;
         this.data.research.active = null; this.data.stats.researched++;
+        this.grantXP(60);
         this.log(`Researched ${TECHS[r.id].name} Lv.${this.data.research.levels[r.id]}`);
         this.toast(`${TECHS[r.id].name} Lv.${this.data.research.levels[r.id]} complete!`);
         this.emit('researched', r.id); changed = true;
       }
     }
     for (const n of this.data.nodes) if (n.cooldown > 0) n.cooldown = Math.max(0, n.cooldown - dt);
+    if (this.data.monsterCooldown > 0) this.data.monsterCooldown = Math.max(0, this.data.monsterCooldown - dt);
     for (const m of [...this.data.marches]) { m.progress += dt / m.duration; if (m.progress >= 1) this.resolveMarch(m); }
     this.emit('tick', dt);
     if (changed) { this.save(); this.changed(); }
