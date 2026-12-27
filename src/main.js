@@ -9,13 +9,20 @@ const scene = new World3D(document.querySelector('canvas.scene'), game, {
   onBuildingClick: () => ui.open('build')
 });
 ui.attach(scene);
-game.on('change', () => scene.buildNodes());
+
+let captured = game.data.nodes.filter(n => n.captured).length;
+game.on('change', () => {
+  const now = game.data.nodes.filter(n => n.captured).length;
+  if (now !== captured) { captured = now; scene.buildNodes(); }
+});
 
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.25, (now - last) / 1000); last = now;
-  game.tick(dt);
-  scene.render(now / 1000, dt);
+  // Advance game time accurately even when rendering is slow
+  const dt = Math.min(2, (now - last) / 1000); last = now;
+  let rem = dt;
+  while (rem > 0) { const step = Math.min(.25, rem); game.tick(step); rem -= step; }
+  scene.render(now / 1000, Math.min(.25, dt));
 }
 requestAnimationFrame(frame);

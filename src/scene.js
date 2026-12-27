@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SLOTS, TROOP_ORDER } from './state.js';
+import { SLOTS, TROOP_ORDER, DRAGON_ORDER } from './state.js';
 
 const C = {
   grass: 0x729252, grass2: 0x83a55d, sand: 0xcbb082, stone: 0xb5b08c,
@@ -14,7 +14,11 @@ const M = {
   blue: mat(C.blue), gold: mat(C.gold, { metalness: .25, roughness: .45 }),
   leaf: mat(C.leaf), leaf2: mat(C.leaf2), dark: mat(0x3c2b1d),
   crop: mat(0xd3b958), hay: mat(0xe0c46a), iron: mat(0x565e61, { metalness: .4 }),
-  shield: mat(0x3c6ba1), red: mat(0xb84a3b), white: mat(0xf2ead0)
+  shield: mat(0x3c6ba1), red: mat(0xb84a3b), white: mat(0xf2ead0),
+  ember: mat(0xc44b2b), emberGlow: new THREE.MeshBasicMaterial({ color: 0xff9a3c }),
+  frost: mat(0x4a9fc0), frostGlow: new THREE.MeshBasicMaterial({ color: 0xa7f0ff }),
+  royal: mat(0x7b4ba8), royalGlow: new THREE.MeshBasicMaterial({ color: 0xffd764 }),
+  crystalGlow: new THREE.MeshStandardMaterial({ color: 0x6ee6ff, emissive: 0x28a8cc, emissiveIntensity: .65, roughness: .25, metalness: .2 })
 };
 
 function box(g, w, h, d, m, x = 0, y = 0, z = 0) {
@@ -69,6 +73,33 @@ function soldier(type = 'militia') {
   if (type === 'archer') box(g, .06, .65, .06, M.woodLight, .28, y + .72, .1);
   else if (type === 'guard') box(g, .1, .55, .4, M.gold, -.28, y + .68, .08);
   else box(g, .06, .72, .06, M.iron, .28, y + .8, .05);
+  return g;
+}
+
+function dragonMesh(type = 'wyrmling', scale = 1) {
+  const g = new THREE.Group();
+  const body = type === 'frostdrake' ? M.frost : type === 'elder' ? M.royal : M.ember;
+  const glow = type === 'frostdrake' ? M.frostGlow : type === 'elder' ? M.royalGlow : M.emberGlow;
+  // torso, neck, head, tail
+  const b = sphere(g, .48, body, 0, 0, 0); b.scale.set(.85, .7, 1.55);
+  const neck = box(g, .32, .3, .75, body, 0, .2, .75); neck.rotation.x = -.32;
+  box(g, .34, .28, .48, body, 0, .36, 1.15);
+  for (const x of [-.12, .12]) cone(g, .07, .32, 5, M.gold, x, .58, 1.02);
+  for (const x of [-.14, .14]) sphere(g, .06, glow, x, .4, 1.35);
+  const tail = cone(g, .24, 1.25, 7, body, 0, -.06, -1.25); tail.rotation.x = -Math.PI / 2 - .12;
+  // wings (animated)
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const w = new THREE.Group();
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0); shape.lineTo(1.35, .45); shape.lineTo(1.15, -.35); shape.lineTo(.55, -.2); shape.closePath();
+    const wing = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: body.color, side: THREE.DoubleSide, roughness: .7 }));
+    wing.rotation.x = -Math.PI / 2; wing.castShadow = true;
+    w.add(wing); w.position.set(side * .28, .28, .1); w.scale.x = side;
+    g.add(w); wings.push(w);
+  }
+  g.scale.setScalar(scale);
+  g.userData.wings = wings;
   return g;
 }
 
@@ -134,6 +165,41 @@ function makeBuilding(type, level) {
     box(g, .08, 1.5, .08, M.wood, 0, 5.9, 0);
     const b = box(g, .7, .45, .06, M.blue, .36, 6.3, 0); g.userData.banner = b;
   }
+  else if (type === 'foundry') {
+    box(g, 2.6, 1.5, 2.2, M.stoneDark, 0, .75, 0);
+    box(g, 1.2, .9, .25, M.iron, 0, .45, 1.15);
+    box(g, 1.0, .45, .35, M.emberGlow, 0, .45, 1.2);
+    cyl(g, .35, .45, 2.3, 8, M.stone, -.9, 1.15, -.5);
+    box(g, 1.4, .55, .9, M.iron, 1.35, .28, .6);
+    for (let i = 0; i < 3; i++) box(g, .9, .12, .12, M.iron, 1.35, .6 + i * .14, .6);
+  } else if (type === 'crystal') {
+    cyl(g, 1.15, 1.4, 1.3, 8, M.stone, 0, .65, 0);
+    cyl(g, .7, .9, 1.5, 8, M.stoneDark, 0, 1.9, 0);
+    const c = cone(g, .65, 2.2, 6, M.crystalGlow, 0, 3.4, 0); c.castShadow = true;
+    for (let i = 0; i < 3; i++) {
+      const s = cone(g, .28, 1.0, 5, M.crystalGlow, Math.cos(i * 2.1) * 1.25, .65, Math.sin(i * 2.1) * 1.25);
+      s.rotation.z = (i - 1) * .2;
+    }
+  } else if (type === 'research') {
+    cyl(g, 1.75, 1.95, .55, 12, M.stone, 0, .28, 0);
+    cyl(g, 1.35, 1.5, 2.5, 12, M.stone, 0, 1.75, 0);
+    const dome = sphere(g, 1.4, M.blue, 0, 2.9, 0); dome.scale.y = .72;
+    cyl(g, .12, .12, 1.5, 6, M.gold, 0, 4.25, 0);
+    sphere(g, .32, M.gold, 0, 5.05, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 20), M.gold);
+    ring.position.set(0, 4.2, 0); ring.rotation.x = 1.1; g.add(ring);
+    for (let i = 0; i < 4; i++) cyl(g, .2, .25, 1.8, 7, M.stone, Math.cos(i * 1.57) * 1.45, .9, Math.sin(i * 1.57) * 1.45);
+  } else if (type === 'roost') {
+    cyl(g, 1.7, 2.0, 1.2, 9, M.stoneDark, 0, .6, 0);
+    cyl(g, 1.2, 1.5, 2.6, 9, M.stone, 0, 2.4, 0);
+    cyl(g, 1.85, 1.85, .35, 9, M.stoneDark, 0, 3.75, 0);
+    for (let i = 0; i < 3; i++) cyl(g, .18, .25, 1.5, 6, M.wood, Math.cos(i * 2.1) * 1.3, 4.5, Math.sin(i * 2.1) * 1.3);
+    const nest = new THREE.Mesh(new THREE.TorusGeometry(1.05, .3, 7, 14), M.wood);
+    nest.rotation.x = Math.PI / 2; nest.position.y = 4.1; g.add(nest);
+    sphere(g, .36, M.emberGlow, -.35, 4.25, .1); sphere(g, .32, M.crystalGlow, .4, 4.25, -.15);
+    const perched = dragonMesh('wyrmling', .42); perched.position.set(0, 5.6, 0); g.add(perched);
+    g.userData.perched = perched;
+  }
   // level indicator gems
   if (level > 1) {
     for (let i = 0; i < Math.min(level - 1, 4); i++) {
@@ -158,7 +224,7 @@ export class World3D {
     this.atlas = this.buildAtlas();
     this.view = 'kingdom';
     this.kAngle = 0.72; this.kZoom = 27;
-    this.aPan = new THREE.Vector2(1.8, -.4); this.aZoom = 40;
+    this.aPan = new THREE.Vector2(1.6, -.4); this.aZoom = 46;
 
     this.camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .1, 140);
     this.raycaster = new THREE.Raycaster();
@@ -171,7 +237,7 @@ export class World3D {
   makeSun() {
     const l = new THREE.DirectionalLight(0xffe8b8, 2.6);
     l.position.set(-14, 22, 12); l.castShadow = true;
-    l.shadow.mapSize.set(1024, 1024);
+    l.shadow.mapSize.set(512, 512);
     l.shadow.camera.left = -24; l.shadow.camera.right = 24;
     l.shadow.camera.top = 24; l.shadow.camera.bottom = -24;
     return l;
@@ -199,7 +265,7 @@ export class World3D {
         const dx = e.clientX - sx, dy = e.clientY - sy;
         sx = e.clientX; sy = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
         if (this.view === 'kingdom') this.kAngle -= dx * .006;
-        else { this.aPan.x = Math.max(-12, Math.min(12, this.aPan.x - dx * .035)); this.aPan.y = Math.max(-10, Math.min(10, this.aPan.y - dy * .035)); }
+        else { this.aPan.x = Math.max(-15, Math.min(15, this.aPan.x - dx * .04)); this.aPan.y = Math.max(-14, Math.min(14, this.aPan.y - dy * .04)); }
         this.updateCamera();
       } else this.hover(e);
     });
@@ -209,7 +275,7 @@ export class World3D {
     });
     canvas.addEventListener('wheel', e => {
       if (this.view === 'kingdom') this.kZoom = Math.max(15, Math.min(36, this.kZoom + e.deltaY * .015));
-      else this.aZoom = Math.max(16, Math.min(38, this.aZoom + e.deltaY * .018));
+      else this.aZoom = Math.max(18, Math.min(58, this.aZoom + e.deltaY * .02));
       this.updateCamera();
     }, { passive: true });
   }
@@ -247,7 +313,7 @@ export class World3D {
     const g = new THREE.PlaneGeometry(90, 90), ground = new THREE.Mesh(g, M.grass);
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; s.add(ground);
     // flat grass variation patches
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 35; i++) {
       const x = -20 + Math.random() * 40, z = -20 + Math.random() * 40;
       if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
       const p = new THREE.Mesh(new THREE.CircleGeometry(.9 + Math.random() * 1.4, 9), M.grass2);
@@ -272,7 +338,7 @@ export class World3D {
       cone(s, 1.45, 1.2, 9, M.roof, x, 2.9, z);
     }
     // perimeter forest & rocks
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 32; i++) {
       const a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 12;
       tree(Math.cos(a) * r, Math.sin(a) * r, .8 + Math.random() * .5, s);
     }
@@ -324,18 +390,27 @@ export class World3D {
       s.userData = { bx, bz, phase: Math.random() * 6.28 };
       this.soldierRoot.add(s); this.soldierUnits.push(s);
     });
+    // flying dragons circling above the keep & roost
+    this.dragonUnits = [];
+    const dlist = [];
+    for (const type of DRAGON_ORDER) for (let i = 0; i < Math.min(t[type] || 0, 3); i++) dlist.push(type);
+    dlist.slice(0, 7).forEach((type, i) => {
+      const d = dragonMesh(type, type === 'elder' ? 1.15 : type === 'frostdrake' ? .95 : .75);
+      d.userData = { phase: (i / dlist.length) * Math.PI * 2 + .4, radius: 4.6 + (i % 3) * 1.5, height: 7.2 + (i % 3) * 1.2, speed: .38 + (i % 2) * .08 };
+      this.soldierRoot.add(d); this.dragonUnits.push(d);
+    });
   }
 
   buildAtlas() {
     const s = new THREE.Scene();
     this.atlas = s;
-    s.background = new THREE.Color(0x86ad82); s.fog = new THREE.Fog(0x86ad82, 46, 85);
+    s.background = new THREE.Color(0x86ad82); s.fog = new THREE.Fog(0x86ad82, 62, 115);
     s.add(new THREE.HemisphereLight(0xfff3d0, 0x486b48, 2.2));
     s.add(this.sunA);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), mat(0x6e965a));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; s.add(ground);
     // terrain patches
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 60; i++) {
       const x = -20 + Math.random() * 40, z = -20 + Math.random() * 40;
       const p = new THREE.Mesh(new THREE.CircleGeometry(1 + Math.random() * 2, 9), Math.random() > .45 ? M.grass2 : mat(0x5c8450));
       p.rotation.x = -Math.PI / 2; p.position.set(x, .012, z); p.receiveShadow = true; s.add(p);
@@ -348,7 +423,7 @@ export class World3D {
     // lake & hills
     const lake = new THREE.Mesh(new THREE.CircleGeometry(3.6, 24), mat(0x4b8da8, { roughness: .25 }));
     lake.rotation.x = -Math.PI / 2; lake.position.set(-8.5, .018, 9); s.add(lake);
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 26; i++) {
       const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 10;
       tree(Math.cos(a) * r, Math.sin(a) * r, .9 + Math.random() * .5, s);
     }
@@ -380,10 +455,16 @@ export class World3D {
       if (n.kind === 'resource') {
         if (n.id === 'grove') { for (let i = 0; i < 5; i++) tree(Math.cos(i * 1.25) * .9, Math.sin(i * 1.25) * .9, .85, g); }
         else if (n.id === 'vein') { cone(g, 1.4, 1.5, 6, M.stoneDark, 0, .75, 0); for (let i = 0; i < 4; i++) sphere(g, .26, M.gold, Math.cos(i) * .8, .35, Math.sin(i) * .8); }
+        else if (n.id === 'ironridge') { cone(g, 1.5, 1.8, 6, M.stoneDark, 0, .9, 0); for (let i = 0; i < 5; i++) box(g, .32, .3, .32, M.iron, Math.cos(i * 1.3) * .8, .35, Math.sin(i * 1.3) * .8); }
+        else if (n.id === 'crystalcave') { cone(g, 1.5, 1.3, 7, M.stoneDark, 0, .65, 0); for (let i = 0; i < 4; i++) cone(g, .3, 1.1 + (i % 2) * .4, 5, M.crystalGlow, Math.cos(i * 1.57) * .75, .9, Math.sin(i * 1.57) * .75); }
         else { box(g, 2.3, .08, 2.3, M.crop, 0, .04, 0); for (let i = -1; i <= 1; i++) box(g, 2, .22, .45, M.hay, 0, .14, i * .7); }
       } else {
-        const b = makeBuilding(n.id === 'dragon' ? 'townhall' : n.id === 'bandits' || n.id === 'orc' ? 'barracks' : 'tower', 1);
-        b.scale.setScalar(.68); g.add(b);
+        const b = makeBuilding(n.dragon ? 'roost' : n.id === 'dragon' ? 'townhall' : n.id === 'bandits' || n.id === 'orc' ? 'barracks' : 'tower', 1);
+        b.scale.setScalar(n.dragon ? .8 : .68); g.add(b);
+        if (n.dragon) {
+          const dt = dragonMesh(n.id === 'frost' ? 'frostdrake' : n.id === 'abyss' ? 'elder' : 'wyrmling', n.id === 'abyss' ? 1.1 : .85);
+          dt.position.set(0, 4.6, 0); g.add(dt); g.userData.dragon = dt;
+        }
       }
       const col = n.kind === 'resource' ? 0x7fe07a : n.captured ? 0x6bc4ff : 0xff8b4a;
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.65, 2.05, 28), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: .9 }));
@@ -396,19 +477,32 @@ export class World3D {
     }
   }
   updateMarches() {
+    const sig = this.game.data.marches.map(m => m.id).join(',');
+    if (sig === this._marchSig) return;
+    this._marchSig = sig;
     while (this.marchRoot.children.length) this.marchRoot.remove(this.marchRoot.children[0]);
     for (const m of this.game.data.marches) {
       const n = this.game.data.nodes.find(x => x.id === m.to); if (!n) continue;
       const g = new THREE.Group();
       const unit = soldier(m.kind === 'gather' ? 'militia' : 'cavalry');
       unit.scale.setScalar(.72); g.add(unit);
-      const b = iconSprite(m.kind === 'gather' ? '📦' : '⚔️', m.kind === 'gather' ? '#306a38' : '#8d3528', 1.2);
-      b.position.y = 2.2; g.add(b);
+      const hasDragon = m.kind === 'attack' && DRAGON_ORDER.some(t => (m.troops[t] || 0) > 0);
+      if (hasDragon) {
+        const dt = dragonMesh(DRAGON_ORDER.find(t => (m.troops[t] || 0) > 0), .62);
+        dt.position.set(0, 3.1, 0); g.add(dt); g.userData.dragon = dt;
+      }
+      const b = iconSprite(m.kind === 'gather' ? '📦' : hasDragon ? '🐉' : '⚔️', m.kind === 'gather' ? '#306a38' : '#8d3528', 1.2);
+      b.position.y = hasDragon ? 4.8 : 2.2; g.add(b);
       g.userData = { from: { x: 0, z: 0 }, to: { x: n.x, z: n.z }, march: m };
       this.marchRoot.add(g);
     }
   }
 
+  flap(d, t, phase = 0) {
+    const ws = d?.userData?.wings; if (!ws) return;
+    const a = .28 + Math.sin(t * 6 + phase) * .42;
+    ws[0].rotation.z = a; ws[1].rotation.z = -a;
+  }
   render(t, dt) {
     if (this.view === 'kingdom') {
       // pop-in construction animation
@@ -419,6 +513,7 @@ export class World3D {
           g.scale.setScalar(e * (1 + Math.sin(g.userData.pop * Math.PI) * .12));
         }
         if (g.userData.banner) g.userData.banner.rotation.y = Math.sin(t * 2.4 + g.position.x) * .18;
+        if (g.userData.perched) this.flap(g.userData.perched, t * .6, g.position.x);
       }
       for (const s of this.soldierUnits || []) {
         const u = s.userData;
@@ -426,12 +521,23 @@ export class World3D {
         s.position.y = Math.abs(Math.sin(t * 3 + u.phase)) * .05;
         s.rotation.y = Math.sin(t * .55 + u.phase) * .3;
       }
+      for (const d of this.dragonUnits || []) {
+        const u = d.userData, a = t * u.speed + u.phase;
+        d.position.set(Math.cos(a) * u.radius, u.height + Math.sin(t * 1.5 + u.phase) * .45, Math.sin(a) * u.radius);
+        d.rotation.y = -a; d.rotation.z = Math.sin(t * 1.5 + u.phase) * .12;
+        this.flap(d, t, u.phase);
+      }
     } else {
       for (const n of this.game.data.nodes) {
         const r = this.nodeRings[n.id]; if (!r) continue;
         r.material.color.setHex(n.kind === 'resource' ? 0x7fe07a : n.captured ? 0x6bc4ff : 0xff8b4a);
         r.material.opacity = (n.id === this.hovered ? .95 : .55) + Math.sin(t * 3 + n.id.length) * .15;
         r.scale.setScalar(n.id === this.hovered ? 1.12 : 1);
+        const root = this.nodeRoots[n.id];
+        if (root?.userData?.dragon) {
+          root.userData.dragon.position.y = 4.6 + Math.sin(t * 1.6 + n.id.length) * .3;
+          this.flap(root.userData.dragon, t, n.id.length);
+        }
       }
       this.updateMarches();
       for (const g of this.marchRoot.children) {
@@ -439,6 +545,7 @@ export class World3D {
         const { from, to } = g.userData;
         g.position.set(from.x + (to.x - from.x) * p, Math.sin(p * Math.PI) * .45, from.z + (to.z - from.z) * p);
         g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+        if (g.userData.dragon) this.flap(g.userData.dragon, t, m.id);
       }
     }
     this.sunK.position.x = this.sunA.position.x = -14 + Math.sin(t * .03) * 3;
