@@ -30,7 +30,11 @@
     * { box-sizing:border-box; }
     body { margin:0; overflow:hidden; font-family:Impact,"Arial Black",system-ui,sans-serif; background:#5cb8d8; color:var(--ink); user-select:none; }
     #game { position:relative; width:100vw; height:100vh; overflow:hidden; background:#64be55; }
-    #world { position:absolute; inset:-220px; background-color:#78c95d; background-image:linear-gradient(45deg,rgba(255,255,255,.06) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.06) 75%),linear-gradient(45deg,rgba(255,255,255,.06) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.06) 75%); background-size:80px 80px;background-position:0 0,40px 40px; }
+    #world { position:absolute; inset:-220px; background-color:#78c95d; background-image:linear-gradient(45deg,rgba(255,255,255,.06) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.06) 75%),linear-gradient(45deg,rgba(255,255,255,.06) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.06) 75%); background-size:80px 80px;background-position:0 0,40px 40px; transform-origin:center center; will-change:transform; }
+    #zoomControls { position:absolute; z-index:45; right:14px; top:82px; display:flex; flex-direction:column; gap:7px; }
+    .zoom-btn { width:48px; height:48px; border:3px solid #26351f; border-radius:50%; background:linear-gradient(#fff8c9,#cbb66f); color:#26351f; font:900 28px/1 Arial,sans-serif; box-shadow:0 4px 0 rgba(0,0,0,.22); cursor:pointer; }
+    .zoom-btn:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.22); }
+    #zoomPercent { height:28px; border:2px solid #26351f; border-radius:14px; background:rgba(35,48,39,.9); color:white; text-align:center; font:900 12px/24px Arial,sans-serif; }
     #world::after { content:"";position:absolute;left:-300px;right:-300px;bottom:-180px;height:210px;background:radial-gradient(ellipse at center,#67b845 10%,#58a73a 72%);border-radius:50%; }
     .topbar { position:absolute; z-index:20; left:12px; right:12px; top:10px; display:flex; align-items:flex-start; justify-content:space-between; pointer-events:none; }
     .resources { display:flex; gap:8px; }
@@ -74,10 +78,21 @@
   <div id="troopPanel"><div class="troop-row"><button class="troop" data-troop="barbarian" title="Barbarian">⚔️</button><button class="troop" data-troop="archer" title="Archer">🏹</button><button class="troop" data-troop="giant" title="Giant">💪</button></div></div>
   <div id="raidOverlay"><div class="raidbanner">BATTLE: RAID THE VILLAGE</div><div class="raidstats">Destroyed: <span id="destroyed">0</span>% &nbsp; Loot: <span id="loot">0</span></div></div>
   <div id="toast"></div>
+  <div id="zoomControls"><button class="zoom-btn" id="zoomIn" aria-label="Zoom in">+</button><div id="zoomPercent">100%</div><button class="zoom-btn" id="zoomOut" aria-label="Zoom out">−</button></div>
   <div id="bottom"><div class="nav"><button class="btn" id="shopBtn"><div class="bicon">🛒</div>SHOP</button><button class="btn" id="buildBtn"><div class="bicon">🔨</div>BUILD</button></div><div class="nav"><button class="btn" id="trainBtn"><div class="bicon">⚔️</div>TRAIN</button><button class="btn primary" id="attackBtn"><div class="bicon">🗡️</div>ATTACK</button></div></div>
 </div>
 <script>
 const world=document.getElementById('world'), game=document.getElementById('game');
+let cameraZoom=1, cameraX=0, cameraY=0, dragging=false, dragStart=null;
+function applyCamera(){world.style.transform=`translate(${cameraX}px,${cameraY}px) scale(${cameraZoom})`;document.getElementById('zoomPercent').textContent=Math.round(cameraZoom*100)+'%'}
+function setZoom(next,clientX=innerWidth/2,clientY=innerHeight/2){const old=cameraZoom;cameraZoom=Math.max(.75,Math.min(2.2,next));const ratio=cameraZoom/old;cameraX=(cameraX-(clientX-innerWidth/2))*(1-ratio)+cameraX;cameraY=(cameraY-(clientY-innerHeight/2))*(1-ratio)+cameraY;applyCamera()}
+document.getElementById('zoomIn').onclick=e=>{e.stopPropagation();setZoom(cameraZoom+.15)};
+document.getElementById('zoomOut').onclick=e=>{e.stopPropagation();setZoom(cameraZoom-.15)};
+game.addEventListener('wheel',e=>{if(e.target.closest('#shopModal')||e.target.closest('#buildDock'))return;e.preventDefault();setZoom(cameraZoom+(e.deltaY<0?.12:-.12),e.clientX,e.clientY)},{passive:false});
+game.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.target.closest('.shop-card')||e.target.closest('.building')||placing||mode==='raid')return;dragging=true;dragStart={x:e.clientX,y:e.clientY,cx:cameraX,cy:cameraY};game.setPointerCapture?.(e.pointerId)});
+game.addEventListener('pointermove',e=>{if(!dragging)return;cameraX=dragStart.cx+(e.clientX-dragStart.x);cameraY=dragStart.cy+(e.clientY-dragStart.y);cameraX=Math.max(-innerWidth*.35,Math.min(innerWidth*.35,cameraX));cameraY=Math.max(-innerHeight*.35,Math.min(innerHeight*.35,cameraY));applyCamera()});
+game.addEventListener('pointerup',()=>dragging=false);
+game.addEventListener('dblclick',e=>{if(!placing&&!e.target.closest('button'))setZoom(cameraZoom>=1.4?.75:1.5,e.clientX,e.clientY)});
 let gold=2450, elixir=1800, gems=85, mode='view', placing=null, loot=0, destroyed=0;
 const base={townhall:{x:50,y:44,type:'townhall',icon:'🏰',level:7},collector:{x:38,y:57,type:'collector',icon:'🏭',level:4},barracks:{x:61,y:56,type:'barracks',icon:'🪖',level:3},tower1:{x:31,y:38,type:'tower',icon:'🏯',level:5},tower2:{x:69,y:38,type:'tower',icon:'🏯',level:4}};
 const units=[]; let enemyInterval=null;
