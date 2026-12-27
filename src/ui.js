@@ -2,7 +2,6 @@ import { game, fmt, RES, RES_ICO, RES_NAME, BUILDINGS, BUILD_ORDER, TROOPS, DRAG
 import { PORTRAITS } from './portraits.js';
 
 const costHTML = cost => Object.entries(cost).filter(([, v]) => v > 0).map(([r, v]) => `<span>${RES_ICO[r]}<b>${fmt(v)}</b></span>`).join('');
-const BAR_ORDER = ['wood', 'food', 'crystal', 'gold', 'stone', 'iron'];
 
 export class UI {
   constructor() {
@@ -15,7 +14,8 @@ export class UI {
 <canvas class="scene"></canvas>
 <div class="topbar">
   <div class="profile" id="profile"><div class="avatar" id="avatar"></div><div class="profile-name"><b id="hero-name">Lord Aldric</b><div class="level">LV. <span id="hero-lv">18</span> <span class="pips"><i></i><i></i><i></i></span></div></div></div>
-  <div class="resources">${BAR_ORDER.map(r => `<div class="res" data-res="${r}" title="${RES_NAME[r]} — click for details"><div class="res-icon ${r}">${{ gold: '●', food: '♣', wood: '▰', stone: '◆', iron: '⚙', crystal: '✦' }[r]}</div><div><b id="v-${r}">0</b><small>${RES_NAME[r]} <em id="i-${r}" style="font-style:normal;color:#9fd08a"></em></small></div></div>`).join('')}</div>
+  <div class="gold-bar"><span class="big" id="v-gold">0</span><span class="label">Gold</span></div>
+  <div class="resources">${RES.map(r => `<div class="res" data-res="${r}" title="${RES_NAME[r]}"><div class="res-icon ${r}">${{ gold: '●', food: '♣', wood: '▰', stone: '◆', iron: '⚙', crystal: '✦' }[r]}</div><div><b id="res-v-${r}">0</b><small>${RES_NAME[r]} <em id="i-${r}" style="font-style:normal;color:#9fd08a"></em></small></div></div>`).join('')}</div>
   <div class="mail" id="mail">✉</div>
 </div>
 <div class="left-panel">
@@ -30,7 +30,7 @@ export class UI {
 <div class="right-panel">
   <div class="quest panel" id="sites" style="display:none"><h3>Other Players <span style="font-size:10px;color:#9fe3a6">ONLINE</span></h3><div id="playerlist"></div><h3 style="margin-top:10px">World Sites <span style="font-size:10px;color:#d7d2b0">CLICK</span></h3><div id="sitelist"></div></div>
   <div class="quest panel"><h3>Quests <span style="font-size:10px;color:#d7d2b0">DAILY</span></h3><div id="quests"></div></div>
-  <div class="armybox panel"><h3>Forces <span id="leader-tag" style="font-size:10px;color:#e7d79d">♛ Aldric</span></h3><div id="army-summary"></div><div class="power"><span>Army Power</span><b id="army-power">0</b></div><div class="power" style="margin-top:4px;padding-top:5px"><span>Defense</span><b id="def-power">0</b></div></div>
+  <div class="armybox panel"><h3>Forces <span id="leader-tag" style="font-size:10px;color:#e7d79d">♛ Aldric</span></h3><div id="army-summary"></div><div class="power"><span>Army Power + Hero</span><b id="army-power">0</b></div><div class="power" style="margin-top:4px;padding-top:5px"><span>Defense</span><b id="def-power">0</b></div></div>
 </div>
 <div class="world-label" id="world-label">Silverpine Valley · 342, 187</div>
 <div class="chat" id="chat"></div>
@@ -50,9 +50,10 @@ export class UI {
       modal: document.querySelector('#modal'), card: document.querySelector('#card'),
       toast: document.querySelector('#toast'), chat: document.querySelector('#chat'),
       quests: document.querySelector('#quests'), army: document.querySelector('#army-summary'),
-      sites: document.querySelector('#sites'), sitelist: document.querySelector('#sitelist'), playerlist: document.querySelector('#playerlist'),
-      label: document.querySelector('#world-label'), hint: document.querySelector('#viewhint'),
-      avatar: document.querySelector('#avatar')
+      sites: document.querySelector('#sites'), sitelist: document.querySelector('#sitelist'),
+      playerlist: document.querySelector('#playerlist'), label: document.querySelector('#world-label'),
+      hint: document.querySelector('#viewhint'), avatar: document.querySelector('#avatar'),
+      gold: document.querySelector('#v-gold')
     };
   }
   bind() {
@@ -94,7 +95,7 @@ export class UI {
   refresh() {
     const inc = game.income;
     for (const r of RES) {
-      document.querySelector(`#v-${r}`).textContent = fmt(game.data.resources[r]);
+      document.querySelector(`#res-v-${r}`).textContent = fmt(game.data.resources[r]);
       document.querySelector(`#i-${r}`).textContent = `(+${fmt(inc[r])}/s)`;
     }
     const key = game.data.activeHero, h = game.data.heroes[key];
@@ -107,6 +108,8 @@ export class UI {
     document.querySelector('#rail-army').textContent = fmt(game.armyCount);
     document.querySelector('#army-power').textContent = fmt(game.armyPower);
     document.querySelector('#def-power').textContent = fmt(game.defensePower);
+    this.el.gold.textContent = fmt(game.data.resources.gold);
+    this.el.gold.classList.add('flash'); setTimeout(() => this.el.gold.classList.remove('flash'), 250);
     this.el.army.innerHTML = [...TROOP_ORDER, ...DRAGON_ORDER].map(t => `<div class="armyrow"><span>${UNIT_DEFS[t].em} ${UNIT_DEFS[t].name}</span><b>${fmt(game.data.troops[t] || 0)}</b></div>`).join('');
     const qsig = game.data.quests.map(q => `${q.id}:${Math.min(q.need, game.questProgress(q))}:${q.claimed}`).join('|');
     if (qsig !== this._questSig) {
@@ -160,7 +163,6 @@ export class UI {
     else if (k === 'research') this.renderResearch();
     else if (k === 'resources') this.renderResources(this.modalPayload);
     else if (k === 'node') this.renderNode();
-    else if (k === 'player') this.renderPlayer(this.modalPayload);
     else if (k === 'report') this.renderReport(this.modalPayload);
     else if (k === 'shop') this.renderShop();
     else if (k === 'alliance') this.renderAlliance();
@@ -212,7 +214,6 @@ export class UI {
 
   renderHeroes() {
     const key = game.data.activeHero;
-
     const card = k => {
       const d = HEROES[k], h = game.data.heroes[k], need = xpNeeded(h.level), active = k === key;
       const atk = d.baseAtk + h.level * 7, def = d.baseDef + h.level * 5;
@@ -221,7 +222,7 @@ export class UI {
         <div class="hero-meta"><div class="hero-title">${d.name} <span class="hero-lv">LV.${h.level}</span></div>
           <div class="hero-sub">${d.title} · ${d.role}</div>
           <div class="hero-stats">ATK ${atk} · DEF ${def} · Power <b>${fmt(game.heroPower(k))}</b></div>
-          <div class="xp-line"><span>XP ${fmt(h.xp)} / ${fmt(need)}</span></div><div class="progress"><i style="width:${Math.min(100, h.xp / need * 100)}%"></i></div>
+          <div class="xp-line">XP ${fmt(h.xp)} / ${fmt(need)}</div><div class="progress"><i style="width:${Math.min(100, h.xp / need * 100)}%"></i></div>
           <div class="btnrow" style="margin-top:8px">${active
             ? `<button class="btn wide" id="trainhero" ${game.canPay({ gold: game.heroCost() }) ? '' : 'disabled'}>⬆️ Train Hero · 🪙 ${fmt(game.heroCost())}</button>`
             : `<button class="btn secondary wide" data-select="${k}">Select Leader</button>`}</div>
@@ -280,7 +281,7 @@ export class UI {
 
   renderResources(focus) {
     const inc = game.income;
-    const order = focus && RES.includes(focus) ? [focus, ...RES.filter(r => r !== focus)] : BAR_ORDER;
+    const order = focus && RES.includes(focus) ? [focus, ...RES.filter(r => r !== focus)] : RES;
     this.el.card.innerHTML = this.head('📦 Kingdom Resources', 'Wood, Food, Crystals & Gold fuel your army, heroes and research') +
       order.map(r => {
         const sources = game.sourceBreakdown(r);
@@ -292,22 +293,6 @@ export class UI {
     const b = document.querySelector('#tribute');
     if (Date.now() - (game.data.tributeAt || 0) < 120000) { b.disabled = true; b.textContent = '🎁 Tribute Recovered'; }
     b.onclick = () => { game.claimTribute(); this.renderResources(focus); };
-  }
-
-  renderPlayer(id) {
-    const p = PLAYERS.find(x => x.id === id); if (!p) { this.close(); return; }
-    const pic = PORTRAITS[p.id] ? `<img class="hero-pic" src="${PORTRAITS[p.id]}" alt="${p.name}">` : `<div class="monster-em" style="background:radial-gradient(circle at 35% 30%,#6b8090,#2a3d4b);font-size:36px">${p.em}</div>`;
-    this.el.card.innerHTML = this.head(`${p.em} ${p.name}`, `${p.alliance} · ${p.status === 'ONLINE' ? '🟢 Online now' : '🟡 Away'} · World Map`) +
-      `<div class="hero-card active">${pic}<div class="hero-meta">
-        <div class="hero-title">${p.name} <span class="hero-lv">LV.${p.level}</span></div>
-        <div class="hero-sub">Lord of ${p.name.split(' ').pop()}'s Keep · Coordinates ${Math.round(p.x)}, ${Math.round(p.z)}</div>
-        <div class="hero-stats">Player Power <b>${fmt(p.power)}</b> · ${p.alliance}</div>
-      </div></div>
-      <div class="btnrow"><button class="btn wide" id="visit">🗺️ View Castle on Map</button><button class="btn secondary" id="rally">🤝 Send Rally</button><button class="btn secondary" id="scout">🔭 Scout</button></div>`;
-    this.wireClose();
-    document.querySelector('#visit').onclick = () => { this.close(); this.scene.setView('atlas'); this.scene.focusOn(p.x, p.z); };
-    document.querySelector('#rally').onclick = () => this.toast(`Rally sent to ${p.name}`);
-    document.querySelector('#scout').onclick = () => this.toast(`${p.name}: ${fmt(p.power)} power, ${p.status.toLowerCase()}`);
   }
 
   renderNode() {
@@ -410,5 +395,20 @@ export class UI {
       const p = PLAYERS.find(x => x.id === b.dataset.visit);
       this.close(); this.scene.setView('atlas'); this.scene.focusOn(p.x, p.z); this.open('player', p.id);
     });
+  }
+  renderPlayer(id) {
+    const p = PLAYERS.find(x => x.id === id); if (!p) { this.close(); return; }
+    const pic = PORTRAITS[p.id] ? `<img class="hero-pic" src="${PORTRAITS[p.id]}" alt="${p.name}">` : `<div class="monster-em" style="background:radial-gradient(circle at 35% 30%,#6b8090,#2a3d4b);font-size:36px">${p.em}</div>`;
+    this.el.card.innerHTML = this.head(`${p.em} ${p.name}`, `${p.alliance} · ${p.status === 'ONLINE' ? '🟢 Online now' : '🟡 Away'} · World Map`) +
+      `<div class="hero-card active">${pic}<div class="hero-meta">
+        <div class="hero-title">${p.name} <span class="hero-lv">LV.${p.level}</span></div>
+        <div class="hero-sub">Lord of ${p.name.split(' ').pop()}'s Keep · Coordinates ${Math.round(p.x)}, ${Math.round(p.z)}</div>
+        <div class="hero-stats">Player Power <b>${fmt(p.power)}</b> · ${p.alliance}</div>
+      </div></div>
+      <div class="btnrow"><button class="btn wide" id="visit">🗺️ View Castle on Map</button><button class="btn secondary" id="rally">🤝 Send Rally</button><button class="btn secondary" id="scout">🔭 Scout</button></div>`;
+    this.wireClose();
+    document.querySelector('#visit').onclick = () => { this.close(); this.scene.setView('atlas'); this.scene.focusOn(p.x, p.z); };
+    document.querySelector('#rally').onclick = () => this.toast(`Rally sent to ${p.name}`);
+    document.querySelector('#scout').onclick = () => this.toast(`${p.name}: ${fmt(p.power)} power, ${p.status.toLowerCase()}`);
   }
 }
