@@ -377,14 +377,14 @@ export class World3D {
     this.kingdom = this.buildKingdom();
     this.atlas = this.buildAtlas();
     this.view = 'kingdom';
-    this.kAngle = .72; this.kZoom = 40;
+    this.kAngle = .8; this.kZoom = 30;
     this.aPan = new THREE.Vector2(0, .4); this.aZoom = 52;
 
     this.camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .1, 220);
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.bindInput(canvas);
-    this.resize(); this.updateCamera();
+    this.resize();
     addEventListener('resize', () => this.resize());
   }
   makeSun() {
@@ -403,9 +403,8 @@ export class World3D {
   setView(v) { this.view = v; this.updateCamera(); }
   updateCamera() {
     if (this.view === 'kingdom') {
-      const z = this.kZoom * (1 + Math.max(0, 1 - this.camera.aspect) * .55);
-      this.camera.position.set(z * Math.cos(this.kAngle), z * .92, z * Math.sin(this.kAngle));
-      this.camera.lookAt(0, 1.6, 0);
+      this.camera.position.set(this.kZoom * Math.cos(this.kAngle), this.kZoom * 1.02, this.kZoom * Math.sin(this.kAngle));
+      this.camera.lookAt(0, 1, 0);
     } else {
       this.camera.position.set(this.aPan.x, this.aZoom, this.aPan.y + this.aZoom * .52);
       this.camera.lookAt(this.aPan.x, 0, this.aPan.y);
@@ -415,26 +414,9 @@ export class World3D {
     this.aPan.set(x, z); this.aZoom = zoom; this.updateCamera();
   }
   bindInput(canvas) {
-    let down = false, sx = 0, sy = 0, moved = 0, pinch = 0;
-    const pts = new Map();
-    const pinchDist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    canvas.addEventListener('pointerdown', e => {
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { pinch = pinchDist(); down = false; return; }
-      down = true; sx = e.clientX; sy = e.clientY; moved = 0; canvas.setPointerCapture(e.pointerId);
-    });
+    let down = false, sx = 0, sy = 0, moved = 0;
+    canvas.addEventListener('pointerdown', e => { down = true; sx = e.clientX; sy = e.clientY; moved = 0; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => {
-      if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) {
-        const d = pinchDist();
-        if (pinch > 0) {
-          const k = pinch / Math.max(1, d);
-          if (this.view === 'kingdom') this.kZoom = Math.max(18, Math.min(56, this.kZoom * k));
-          else this.aZoom = Math.max(22, Math.min(80, this.aZoom * k));
-          this.updateCamera();
-        }
-        pinch = d; return;
-      }
       if (down) {
         const dx = e.clientX - sx, dy = e.clientY - sy;
         sx = e.clientX; sy = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
@@ -443,15 +425,9 @@ export class World3D {
         this.updateCamera();
       } else this.hover(e);
     });
-    const lift = e => {
-      pts.delete(e.pointerId); pinch = 0;
-      if (down && moved < 7) this.click(e);
-      down = false;
-    };
-    canvas.addEventListener('pointerup', lift);
-    canvas.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; down = false; });
+    canvas.addEventListener('pointerup', e => { if (down && moved < 7) this.click(e); down = false; });
     canvas.addEventListener('wheel', e => {
-      if (this.view === 'kingdom') this.kZoom = Math.max(18, Math.min(54, this.kZoom + e.deltaY * .02));
+      if (this.view === 'kingdom') this.kZoom = Math.max(18, Math.min(44, this.kZoom + e.deltaY * .015));
       else this.aZoom = Math.max(22, Math.min(80, this.aZoom + e.deltaY * .022));
       this.updateCamera();
     }, { passive: true });
@@ -485,7 +461,7 @@ export class World3D {
   // ---------- KINGDOM ----------
   buildKingdom() {
     const s = new THREE.Scene();
-    s.background = new THREE.Color(0x9dbb74); s.fog = new THREE.Fog(0x9dbb74, 64, 122);
+    s.background = new THREE.Color(0x9dbb74); s.fog = new THREE.Fog(0x9dbb74, 48, 88);
     s.add(new THREE.HemisphereLight(0xfff3d0, 0x4f6b45, 2)); s.add(this.sunK);
     const gnd = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), M.grass);
     gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; s.add(gnd);
@@ -540,8 +516,8 @@ export class World3D {
     box(keep, 1.5, 1.7, .24, M.dark, 0, .9, 3.02);
     const keepFlag = box(keep, .1, 2.1, .1, M.wood, 0, 10.2, 0);
     const keepBanner = box(keep, 1.1, .65, .07, M.blue, .56, 10.7, 0);
-    keep.userData.buildType = 'townhall'; keep.userData.pop = 0; keep.userData.banner = keepBanner;
-    this.keepGroup = keep; s.add(keep);
+    const thBadge = badgeSprite('TOWN HALL', '#1c3a56'); thBadge.position.set(0, 5.6, 0); thBadge.scale.set(2.2, .9, 1); keep.add(thBadge);
+    s.add(keep);
     // training yard front of keep
     const yard = new THREE.Group(); yard.position.set(0, 0, -7.2); s.add(yard);
     const dirt = new THREE.Mesh(new THREE.CircleGeometry(4.6, 24), mat(0xb89a6c));
@@ -565,7 +541,7 @@ export class World3D {
 
   rebuildBuildings() {
     while (this.buildingRoot.children.length) this.buildingRoot.remove(this.buildingRoot.children[0]);
-    this.buildingHitboxes = this.keepGroup ? [this.keepGroup] : [];
+    this.buildingHitboxes = [];
     for (const b of this.game.data.buildings) {
       const g = makeBuilding(b.type, b.level);
       if (b.slot === -1) g.position.set(0, 0, 0);
