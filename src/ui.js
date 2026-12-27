@@ -14,7 +14,6 @@ export class UI {
 <canvas class="scene"></canvas>
 <div class="topbar">
   <div class="profile" id="profile"><div class="avatar" id="avatar"></div><div class="profile-name"><b id="hero-name">Lord Aldric</b><div class="level">LV. <span id="hero-lv">18</span> <span class="pips"><i></i><i></i><i></i></span></div></div></div>
-  <div class="gold-bar"><span class="big" id="v-gold">0</span><span class="label">Gold</span></div>
   <div class="resources">${RES.map(r => `<div class="res" data-res="${r}" title="${RES_NAME[r]}"><div class="res-icon ${r}">${{ gold: '●', food: '♣', wood: '▰', stone: '◆', iron: '⚙', crystal: '✦' }[r]}</div><div><b id="res-v-${r}">0</b><small>${RES_NAME[r]} <em id="i-${r}" style="font-style:normal;color:#9fd08a"></em></small></div></div>`).join('')}</div>
   <div class="mail" id="mail">✉</div>
 </div>
@@ -53,7 +52,7 @@ export class UI {
       sites: document.querySelector('#sites'), sitelist: document.querySelector('#sitelist'),
       playerlist: document.querySelector('#playerlist'), label: document.querySelector('#world-label'),
       hint: document.querySelector('#viewhint'), avatar: document.querySelector('#avatar'),
-      gold: document.querySelector('#v-gold')
+      gold: document.querySelector('#res-v-gold')
     };
   }
   bind() {
@@ -71,7 +70,7 @@ export class UI {
     game.on('toast', ({ msg, bad }) => this.toast(msg, bad));
     game.on('log', () => this.refreshLog());
     game.on('construct', b => { if (b.slot !== -1) this.scene.popBuilding(b.type); });
-    game.on('upgrade', () => this.scene.popBuilding(null));
+    game.on('upgrade', b => this.scene.popBuilding(b.type));
     game.on('trained', () => this.scene.rebuildSoldiers());
     game.on('herochange', () => { this.scene.rebuildHero(); this.scene.rebuildAtlasHero(); });
     game.on('herolevel', () => this.scene.rebuildHero());
@@ -136,7 +135,7 @@ export class UI {
         this.scene.focusOn(p.x, p.z); this.open('player', p.id);
       });
     }
-    const ssig = game.data.monsterProgress + '|' + game.data.nodes.map(n => `${n.id}:${n.captured}:${Math.ceil(n.cooldown)}`).join(',');
+    const ssig = game.data.monsterProgress + '|' + game.data.nodes.map(n => `${n.id}:${n.captured}`).join(',');
     if (ssig !== this._siteSig) {
       this._siteSig = ssig;
       this.el.sitelist.innerHTML = `<button class="site" data-site="__monster"><span class="dot" style="background:#ff6a4a"></span><span>${MONSTERS[Math.min(30, game.data.monsterProgress + 1) - 1].em}</span><span class="nm">MONSTER LV.${game.data.monsterProgress + 1}</span><small>HUNT</small></button>` +
