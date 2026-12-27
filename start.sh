@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
+# Install, build, publish worker metadata, and serve the built app in the foreground.
 set -euo pipefail
 
-cd "$(dirname "$0")"
-PROJECT_DIR="$PWD"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+cd "$SCRIPT_DIR"
+PROJECT_DIR="$SCRIPT_DIR"
 PORT="${PORT:-3000}"
 export PORT
 WEB_DIR="${OPENCODE_WEB_DIR:-/home/runner/work/_temp/omgithub-web}"
@@ -17,14 +19,16 @@ if [[ ! -f "$DIST_DIR/index.html" ]]; then
   exit 1
 fi
 
-/usr/bin/time -p /usr/bin/python3 - <<PY
+/usr/bin/time -p /usr/bin/python3 - "$PROJECT_DIR" "$DIST_DIR" "$WEB_DIR" <<'PY'
 import json
+import sys
 from pathlib import Path
-web = Path("$WEB_DIR")
-web.mkdir(parents=True, exist_ok=True)
-(web / "deployment-output.json").write_text(json.dumps({
-    "project": "$PROJECT_DIR",
-    "directory": "$DIST_DIR"
+project, dist, web = sys.argv[1:4]
+web_dir = Path(web)
+web_dir.mkdir(parents=True, exist_ok=True)
+(web_dir / "deployment-output.json").write_text(json.dumps({
+    "project": project,
+    "directory": dist,
 }))
 PY
 
