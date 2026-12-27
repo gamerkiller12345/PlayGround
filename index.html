@@ -6,6 +6,27 @@
   <title>Clan Frontier</title>
   <style>
     :root { --ink:#172035; --cream:#fff8dc; --green:#58a83d; --gold:#f8bd32; --red:#de4a43; }
+    #world { background: #65b84a !important; background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,.09) 0 2px, transparent 3px), radial-gradient(circle at 72% 68%, rgba(38,100,29,.13) 0 3px, transparent 4px), linear-gradient(35deg, rgba(255,255,255,.025) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.025) 75%) !important; background-size: 46px 46px, 63px 63px, 96px 96px !important; }
+    #world::before { content:""; position:absolute; left:8%; right:8%; top:11%; bottom:9%; border:18px solid #4f8f35; border-radius:42px; box-shadow:0 0 0 7px #94cf62, inset 0 0 45px rgba(27,70,20,.22); background:radial-gradient(circle at 50% 48%, transparent 0 45%, rgba(55,120,39,.12) 46%, transparent 47%); }
+    #world::after { content:""; position:absolute; left:-5%; right:-5%; bottom:-12%; height:20%; background:linear-gradient(#62b850,#3f9d39); border-radius:50%; }
+    #buildDock { bottom:108px; min-width:min(560px,calc(100vw - 20px)); justify-content:center; flex-wrap:wrap; }
+    .shopitem { width:112px; height:88px; transition:.15s; }
+    .shopitem:hover { transform:translateY(-4px); filter:brightness(1.08); }
+    .shopitem.locked { filter:grayscale(.8); opacity:.7; }
+    #placementGhost { position:absolute; z-index:18; width:94px; height:94px; display:none; place-items:center; border-radius:50%; transform:translate(-50%,-50%); border:4px dashed #fff; background:rgba(71,173,58,.55); filter:drop-shadow(0 8px 5px rgba(0,0,0,.2)); font-size:58px; pointer-events:none; }
+    #placementGhost.valid { border-color:#aaff85; background:rgba(71,173,58,.7); }
+    #placementGhost.invalid { border-color:#ff9a90; background:rgba(173,58,58,.55); }
+    #shopModal { position:absolute; z-index:55; right:14px; bottom:105px; width:330px; max-height:520px; overflow:auto; display:none; background:rgba(32,42,34,.96); border:4px solid #17231a; border-radius:20px; box-shadow:0 12px 35px rgba(0,0,0,.35); padding:12px; color:white; }
+    #shopModal.open { display:block; }
+    .shop-title { display:flex; justify-content:space-between; align-items:center; font-family:Arial,sans-serif; font-size:20px; padding:2px 4px 10px; }
+    .shop-close { width:34px;height:34px;border:2px solid #0d150f;border-radius:50%;background:#d24b43;color:white;font-weight:bold;cursor:pointer; }
+    .shop-card { display:grid; grid-template-columns:64px 1fr auto; align-items:center; gap:8px; padding:8px; margin-bottom:8px; border:2px solid #3a4b3d; border-radius:13px; background:linear-gradient(135deg,#f6efc5,#d8ca8f); color:#293020; font-family:Arial,sans-serif; }
+    .shop-art { width:58px;height:58px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(#92cf63,#4d9a3c);border:2px solid #2e5527;font-size:38px; }
+    .shop-card b { display:block; }.shop-card small { color:#59604f; }
+    .buy-btn { border:2px solid #1a3d1b;border-radius:10px;background:linear-gradient(#75d14c,#409d2b);color:white;font-family:Arial,sans-serif;font-weight:bold;padding:10px 8px;cursor:pointer;min-width:84px; }
+    .buy-btn:disabled { background:#777;color:#ddd;border-color:#555; }
+    .resource-rule { position:absolute; z-index:4; left:50%; top:50%; width:1px; height:1px; border-radius:50%; pointer-events:none; }
+    @media(max-width:700px){#shopModal{left:10px;right:10px;bottom:82px;width:auto;max-height:62vh}.shop-card{grid-template-columns:52px 1fr auto}.shop-art{width:48px;height:48px;font-size:31px}.shop-card{font-size:12px}.buy-btn{min-width:72px;padding:8px 5px}}
     * { box-sizing:border-box; }
     body { margin:0; overflow:hidden; font-family:Impact,"Arial Black",system-ui,sans-serif; background:#5cb8d8; color:var(--ink); user-select:none; }
     #game { position:relative; width:100vw; height:100vh; overflow:hidden; background:#64be55; }
@@ -41,7 +62,15 @@
 <body>
 <div id="game"><div id="world"></div>
   <div class="topbar"><div class="resources"><div class="pill"><div class="icon gold">●</div><span id="gold">2,450</span></div><div class="pill"><div class="icon elixir">●</div><span id="elixir">1,800</span></div><div class="pill gem"><div class="icon gems">◆</div><span id="gems">85</span></div></div><div class="profile"><div class="avatar">🛡️</div><div>IRON WOLF<small>LEVEL 7</small></div></div></div>
-  <div id="buildDock"><button class="shopitem" data-type="collector" data-cost="350"><span>🏭</span>Gold Mine<small>350 gold</small></button><button class="shopitem" data-type="barracks" data-cost="500"><span>⚔️</span>Barracks<small>500 gold</small></button><button class="shopitem" data-type="tower" data-cost="700"><span>🏯</span>Archer Tower<small>700 gold</small></button><button class="shopitem" data-type="wall" data-cost="100"><span>🧱</span>Wall<small>100 gold</small></button></div>
+  <div id="buildDock"><button class="shopitem" data-type="collector" data-cost="350"><span>🏭</span>Gold Mine<small>350 gold</small></button><button class="shopitem" data-type="barracks" data-cost="500"><span>🪖</span>Barracks<small>500 gold</small></button><button class="shopitem" data-type="tower" data-cost="700"><span>🏯</span>Archer Tower<small>700 gold</small></button><button class="shopitem" data-type="wall" data-cost="100"><span>🧱</span>Wall<small>100 gold</small></button></div>
+  <div id="placementGhost">🏗️</div>
+  <div id="shopModal"><div class="shop-title"><span>BUILDING SHOP</span><button class="shop-close" id="shopClose">×</button></div>
+    <div class="shop-card" data-type="collector" data-cost="350"><div class="shop-art">🏭</div><div><b>Gold Mine</b><small>Produces 18 gold every few seconds</small></div><button class="buy-btn">350 ●</button></div>
+    <div class="shop-card" data-type="elixir" data-cost="420"><div class="shop-art">⚗️</div><div><b>Elixir Collector</b><small>Produces 12 elixir over time</small></div><button class="buy-btn">420 ●</button></div>
+    <div class="shop-card" data-type="barracks" data-cost="500"><div class="shop-art">🪖</div><div><b>Barracks</b><small>Unlocks troop training</small></div><button class="buy-btn">500 ●</button></div>
+    <div class="shop-card" data-type="tower" data-cost="700"><div class="shop-art">🏯</div><div><b>Archer Tower</b><small>Defends nearby buildings</small></div><button class="buy-btn">700 ●</button></div>
+    <div class="shop-card" data-type="wall" data-cost="100"><div class="shop-art">🧱</div><div><b>Stone Wall</b><small>Block enemy troop paths</small></div><button class="buy-btn">100 ●</button></div>
+  </div>
   <div id="troopPanel"><div class="troop-row"><button class="troop" data-troop="barbarian" title="Barbarian">⚔️</button><button class="troop" data-troop="archer" title="Archer">🏹</button><button class="troop" data-troop="giant" title="Giant">💪</button></div></div>
   <div id="raidOverlay"><div class="raidbanner">BATTLE: RAID THE VILLAGE</div><div class="raidstats">Destroyed: <span id="destroyed">0</span>% &nbsp; Loot: <span id="loot">0</span></div></div>
   <div id="toast"></div>
@@ -49,7 +78,7 @@
 </div>
 <script>
 const world=document.getElementById('world'), game=document.getElementById('game');
-let gold=2450, elixir=1800, gems=85, mode='view', placing=null, resources={gold,elixir,gems}, loot=0, destroyed=0;
+let gold=2450, elixir=1800, gems=85, mode='view', placing=null, loot=0, destroyed=0;
 const base={townhall:{x:50,y:44,type:'townhall',icon:'🏰',level:7},collector:{x:38,y:57,type:'collector',icon:'🏭',level:4},barracks:{x:61,y:56,type:'barracks',icon:'🪖',level:3},tower1:{x:31,y:38,type:'tower',icon:'🏯',level:5},tower2:{x:69,y:38,type:'tower',icon:'🏯',level:4}};
 const units=[]; let enemyInterval=null;
 function pct(v){return v/100}
@@ -61,9 +90,17 @@ function updateResources(){document.getElementById('gold').textContent=gold.toLo
 function toast(t){let el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1800)}
 function selectBuilding(el,b){if(mode==='view'){if(b.type==='townhall')toast('Town Hall · Level '+b.level+' · 7,200 capacity');else if(b.type==='collector')toast('Gold Mine · Collect +'+(b.level*80));else if(b.type==='barracks')toast('Barracks · Train troops for battle');else toast('Archer Tower · Upgrade to improve range')}}
 setInterval(()=>{gold+=18;elixir+=12;updateResources()},2500);
-const dock=document.getElementById('buildDock');document.getElementById('buildBtn').onclick=()=>{dock.classList.toggle('open');mode=dock.classList.contains('open')?'build':'view';document.getElementById('troopPanel').style.display='none'};
-dock.querySelectorAll('.shopitem').forEach(item=>item.onclick=()=>{if(gold<+item.dataset.cost){toast('Need more gold');return}placing={type:item.dataset.type,cost:+item.dataset.cost,icon:item.dataset.type==='tower'?'🏯':item.dataset.type==='barracks'?'🪖':item.dataset.type==='collector'?'🏭':'🧱'};dock.classList.remove('open');toast('Tap the grass to place')});
-game.onclick=e=>{if(!placing)return;if(e.target.closest('#bottom')||e.target.closest('#buildDock'))return;let x=e.clientX/innerWidth*100,y=e.clientY/innerHeight*100;if(y>84||y<10)return;gold-=placing.cost;updateResources();let b={x,y,type:placing.type,icon:placing.icon,level:1};renderBuilding(b,'new'+Date.now());placing=null;toast('Building placed')};
+const dock=document.getElementById('buildDock'), shopModal=document.getElementById('shopModal'), ghost=document.getElementById('placementGhost');
+const iconFor=t=>({tower:'🏯',barracks:'🪖',collector:'🏭',elixir:'⚗️',wall:'🧱'}[t]||'🏗️');
+document.getElementById('buildBtn').onclick=()=>{dock.classList.toggle('open');shopModal.classList.remove('open');mode=dock.classList.contains('open')?'build':'view';document.getElementById('troopPanel').style.display='none'};
+document.getElementById('shopBtn').onclick=()=>{shopModal.classList.toggle('open');dock.classList.remove('open');document.getElementById('troopPanel').style.display='none';updateBuyButtons()};
+document.getElementById('shopClose').onclick=()=>shopModal.classList.remove('open');
+function updateBuyButtons(){shopModal.querySelectorAll('.shop-card').forEach(card=>{const btn=card.querySelector('.buy-btn'),cost=+card.dataset.cost;btn.disabled=gold<cost;btn.textContent=(gold<cost?'Need ':'')+cost+' ●'})}
+function beginPlacement(type,cost){if(gold<cost){toast('Need more gold');return}placing={type,cost,icon:iconFor(type)};ghost.textContent=placing.icon;ghost.style.display='grid';ghost.className='valid';dock.classList.remove('open');shopModal.classList.remove('open');mode='placing';toast('Move to position · tap to place')}
+dock.querySelectorAll('.shopitem').forEach(item=>item.onclick=()=>beginPlacement(item.dataset.type,+item.dataset.cost));
+shopModal.querySelectorAll('.shop-card').forEach(card=>card.querySelector('.buy-btn').onclick=()=>beginPlacement(card.dataset.type,+card.dataset.cost));
+game.addEventListener('mousemove',e=>{if(!placing)return;ghost.style.display='grid';ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';let valid=e.clientY>70&&e.clientY<innerHeight-100&&e.clientY<innerHeight*.84&&!e.target.closest('#bottom');ghost.className=valid?'valid':'invalid'});
+game.onclick=e=>{if(!placing)return;if(e.target.closest('#bottom')||e.target.closest('#buildDock')||e.target.closest('#shopModal'))return;let x=e.clientX/innerWidth*100,y=e.clientY/innerHeight*100;if(y>84||y<10||y>78&&e.target.closest('.topbar'))return;ghost.style.display='none';gold-=placing.cost;updateResources();let b={x,y,type:placing.type,icon:placing.icon,level:1};renderBuilding(b,'new'+Date.now());placing=null;mode='view';updateBuyButtons();toast(iconFor(b.type)+' Building placed on map')};
 document.getElementById('trainBtn').onclick=()=>{let p=document.getElementById('troopPanel');p.style.display=p.style.display==='block'?'none':'block';mode='view';dock.classList.remove('open')};
 document.querySelectorAll('.troop').forEach(t=>t.onclick=()=>{toast(t.textContent+(t.dataset.troop==='barbarian'?' Barbarian':t.dataset.troop==='archer'?' Archer':' Giant')+' ready for raid')});
 const attack=document.getElementById('attackBtn'),raid=document.getElementById('raidOverlay');
