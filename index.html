@@ -12,12 +12,14 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x6aa0d8); scene.fog=new THREE.Fog(0x86b0d8,80,190);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87b8dc); scene.fog=new THREE.FogExp2(0x91bee0,.0025);
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,500); camera.position.set(0,18,33);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdaf2ff,0x3b5268,2.4));const sun=new THREE.DirectionalLight(0xffffff,3);sun.position.set(-25,55,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;scene.add(sun);
 
-const field=new THREE.Mesh(new THREE.BoxGeometry(100,1,150),new THREE.MeshStandardMaterial({color:0x2ca66b,roughness:.78}));field.position.y=-.5;field.receiveShadow=true;scene.add(field);
+const field=new THREE.Mesh(new THREE.PlaneGeometry(100,150),new THREE.MeshStandardMaterial({color:0x3b9d67,roughness:.92}));field.rotation.x=-Math.PI/2;field.position.y=0;field.receiveShadow=true;scene.add(field);
+// alternating turf mowing bands
+for(let z=-70;z<75;z+=10){const band=new THREE.Mesh(new THREE.PlaneGeometry(100,10),new THREE.MeshStandardMaterial({color:(Math.round((z+70)/10)%2)?0x3da86c:0x379960,roughness:.9}));band.rotation.x=-Math.PI/2;band.position.set(0,.012,z);scene.add(band)}
 const lineMat=new THREE.MeshBasicMaterial({color:0xeaf5ef});
 function line(w,d,x,z,y=.02){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),lineMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);scene.add(m)}
 line(.35,148,0,0);line(100,.35,0,0);const center=new THREE.Mesh(new THREE.RingGeometry(13.5,14,.64),lineMat);center.rotation.x=-Math.PI/2;center.position.y=.03;scene.add(center);
@@ -29,20 +31,30 @@ function goal(z,color){const g=new THREE.Group();const mat=new THREE.MeshStandar
 function makeBox(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.3}));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m}
 makeBox(22,10,1,0,5,-75).material=new THREE.MeshStandardMaterial({color:0xff7028,emissive:0xff4210,emissiveIntensity:.25,transparent:true,opacity:.55});makeBox(22,10,1,0,5,75).material=new THREE.MeshStandardMaterial({color:0x168cff,emissive:0x0871ff,emissiveIntensity:.25,transparent:true,opacity:.55});
 
-// stands
-for(let i=-70;i<=70;i+=20){wall(10,16,1,i,-84,0x18324f);wall(10,16,1,i,84,0x18324f)}
+// arena stands, neon rails, and lights
+for(let i=-70;i<=70;i+=10){wall(9,18,2,i,-86,i%20===0?0x16324f:0x20496a);wall(9,18,2,i,86,i%20===0?0x16324f:0x20496a)}
+for(const z of [-75,75]){wall(100,.55,1,0,z+(z<0?-12:12),0x7ebeff)}
+for(const x of [-44,44])for(const z of [-68,-34,0,34,68]){const mast=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,26,8),new THREE.MeshStandardMaterial({color:0xbedfff,metalness:.7}));mast.position.set(x,13,z);scene.add(mast);const lamp=new THREE.Mesh(new THREE.BoxGeometry(5,1,2),new THREE.MeshBasicMaterial({color:0xf7fbff}));lamp.position.set(x,26,z);scene.add(lamp)}
 
 // car
-function car(){const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color:0x168cff,metalness:.15,roughness:.28});const body=new THREE.Mesh(new THREE.BoxGeometry(5,1.7,8),bodyMat);body.position.y=1.8;body.castShadow=true;g.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.7,1.5,3.5),new THREE.MeshStandardMaterial({color:0x07324f,metalness:.25,roughness:.15}));cabin.position.set(0,3,-1);g.add(cabin);g.rotation.y=Math.PI;
-  g.children[1].position.z=-1;
-const wheelMat=new THREE.MeshStandardMaterial({color:0x111217,roughness:.7});for(const x of [-2.6,2.6])for(const z of [-2.7,2.7]){const w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.65,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,1,z);w.castShadow=true;g.add(w)}return g}
+function car(){const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color:0x168cff,metalness:.45,roughness:.24});
+const body=new THREE.Mesh(new THREE.BoxGeometry(5,1.25,8),bodyMat);body.position.y=1.7;body.castShadow=true;g.add(body);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(4.6,.65,3),bodyMat);hood.position.set(0,2.45,-3);hood.rotation.x=-.12;hood.castShadow=true;g.add(hood);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.7,1.35,3.5),new THREE.MeshStandardMaterial({color:0x06243e,metalness:.65,roughness:.12}));cabin.position.set(0,3,-.2);cabin.castShadow=true;g.add(cabin);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(3.9,.18,2),bodyMat);roof.position.set(0,3.75,-.2);g.add(roof);
+const spoiler=new THREE.Mesh(new THREE.BoxGeometry(5.2,.22,1.1),bodyMat);spoiler.position.set(0,3.1,3.3);spoiler.castShadow=true;g.add(spoiler); 
+for(const x of [-2.5,2.5]){const support=new THREE.Mesh(new THREE.BoxGeometry(.18,1.2,.18),bodyMat);support.position.set(x,2.55,3.15);g.add(support)}
+const wheelMat=new THREE.MeshStandardMaterial({color:0x10131a,metalness:.2,roughness:.5});for(const x of [-2.65,2.65])for(const z of [-2.7,2.7]){const w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.72,20),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,1,z);w.castShadow=true;g.add(w);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.74,12),new THREE.MeshStandardMaterial({color:0xbfd9ef,metalness:.9,roughness:.15}));rim.rotation.z=Math.PI/2;rim.position.copy(w.position);g.add(rim)}
+for(const x of [-1.7,1.7]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.12),new THREE.MeshBasicMaterial({color:0xfff9b0}));lamp.position.set(x,2.05,-4.05);g.add(lamp)}
+const underglow=new THREE.PointLight(0x168cff,2,10);underglow.position.set(0,.8,0);g.add(underglow);return g}
 const player=car();player.position.set(0,.1,48);player.rotation.y=0;scene.add(player);
 
 // ball
-const ball=new THREE.Mesh(new THREE.SphereGeometry(3,24,16),new THREE.MeshStandardMaterial({color:0xf2f3df,roughness:.38}));ball.position.set(0,3,0);ball.castShadow=true;scene.add(ball);
+const ball=new THREE.Mesh(new THREE.SphereGeometry(3,32,20),new THREE.MeshStandardMaterial({color:0xf7f4df,roughness:.28,metalness:.12}));ball.position.set(0,3,0);ball.castShadow=true;scene.add(ball);
+for(const [x,y,z] of [[2.2,1.7,1],[1,-2.4,1.2],[-2,1.2,-1.5]]){const patch=new THREE.Mesh(new THREE.SphereGeometry(.55,12,8),new THREE.MeshBasicMaterial({color:0x6c7890}));patch.position.set(x,y,z);patch.scale.set(1,.7,1);ball.add(patch)}
 
 // boost pads
-const pads=[];for(const [x,z] of [[-25,-25],[25,-25],[-25,25],[25,25],[0,-55],[0,55]]){const p=new THREE.Mesh(new THREE.CylinderGeometry(2.2,.2,.8,20),new THREE.MeshStandardMaterial({color:0xffc62b,emissive:0xff8a00,emissiveIntensity:.8}));p.position.set(x,.7,z);scene.add(p);pads.push(p)}
+const pads=[];for(const [x,z] of [[-25,-25],[25,-25],[-25,25],[25,25],[0,-55],[0,55]]){const padGroup=new THREE.Group();const ring=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,.18,24),new THREE.MeshStandardMaterial({color:0xffb82c,emissive:0xff8300,emissiveIntensity:1.6,metalness:.3,roughness:.25}));ring.position.y=.18;padGroup.add(ring);const core=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.35,16),new THREE.MeshBasicMaterial({color:0xfff6aa}));core.position.y=.42;padGroup.add(core);const light=new THREE.PointLight(0xff9d24,1.5,12);light.position.y=2;padGroup.add(light);padGroup.position.set(x,.05,z);scene.add(padGroup);pads.push(padGroup)}
 
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventEvent?.()});addEventListener('keyup',e=>keys[e.code]=false);
 for(const [id,code] of [['steerLeft','ArrowLeft'],['steerRight','ArrowRight'],['boostBtn','Space'],['jumpBtn','ShiftLeft']]){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);keys[code]=true});el.addEventListener('pointerup',()=>keys[code]=false);el.addEventListener('pointercancel',()=>keys[code]=false)}
